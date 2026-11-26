@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RegionGrid — HTML要素の領域分割</title>
+  <link rel="stylesheet" href="regiongrid.css">
+  <script src="regiongrid.js" defer></script><script src="demo.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f7f9f5; color: #203731; font: 1rem/1.6 system-ui, sans-serif; }
+    main { width: min(100% - 2rem, 64rem); margin: 2rem auto; }
+    header, .toolbar, .operations { display: flex; flex-wrap: wrap; gap: .75rem; }
+    header { align-items: center; justify-content: space-between; }
+    h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2.2rem); }
+    h1 small { color: #526b5e; font-size: .85rem; font-weight: 500; }
+    a { color: #126758; }
+    .toolbar { align-items: end; padding: .75rem; border: 1px solid #c7d8ce; border-radius: .65rem; background: #fff; }
+    label { display: block; max-width: 100%; font-size: .85rem; }
+    input, select, button { display: block; padding: .4rem .65rem; border: 1px solid #9bb8ac; border-radius: .35rem; background: #fff; color: inherit; font: inherit; }
+    input, select { min-height: 2.3rem; }
+    input[type=number] { width: 5.5rem; }
+    input[type=color] { width: 4rem; }
+    input[type=file] { max-width: 100%; }
+    button { cursor: pointer; }
+    button[type=submit] { background: #147968; border-color: #147968; color: #fff; }
+    button:disabled { opacity: .55; cursor: default; }
+    a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #147968; outline-offset: 2px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+    #picture { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: clamp(18rem, 50vw, 24rem); overflow: hidden; border-radius: .65rem; box-shadow: 0 0 0 1px #c7d8ce; background: #fff; }
+    #picture[data-content=image] { height: auto; aspect-ratio: var(--image-ratio, 1); }
+    #picture .regiongrid__cell:focus-visible { outline-offset: -3px; }
+    .panel { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+    .panel[hidden], #image-picker[hidden] { display: none; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding: clamp(.75rem, 3vw, 2rem); background: #e9f1e8; }
+    .cards article { display: grid; align-content: center; padding: .8rem; border: 1px solid #c9dcd0; border-radius: .55rem; background: #fff; }
+    .cards h2, .cards p { margin: 0; }
+    .cards h2 { font-size: .92rem; font-weight: 500; }
+    .cards p { color: #14644f; font-size: clamp(1.35rem, 4vw, 2.4rem); font-weight: 700; }
+    .table-panel { display: grid; padding: clamp(.65rem, 3vw, 2rem); background: #f1f5fa; }
+    table { width: 100%; border-collapse: collapse; background: #fff; text-align: left; font-variant-numeric: tabular-nums; }
+    caption { text-align: left; font-weight: 700; padding-bottom: .5rem; }
+    th, td { padding: .35rem .65rem; border-bottom: 1px solid #d4e0e6; }
+    thead { background: #e2ecf2; }
+    .chart-panel { padding: clamp(.65rem, 3vw, 2rem); background: #f3f5ed; }
+    canvas, #surface-image { display: block; width: 100%; height: 100%; }
+    #image { position: relative; }
+    #surface-image { position: absolute; inset: 0; }
+    #image-picker, .operations { margin-top: 1rem; }
+    .operations { gap: .5rem; }
+    .info { min-width: 0; padding: 1rem; border: 1px solid #dfe7df; border-radius: .65rem; background: #fff; }
+    .info h2 { margin: 0; font-size: 1rem; }
+    pre { overflow: auto; font: .8rem/1.6 ui-monospace, monospace; }
+    #status { min-height: 1.6em; color: #126758; }
+    .note { font-size: .85rem; color: #526b5e; }
+    @media (max-width: 680px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body><main>
+  <header><h1>▦ RegionGrid <small>1.0.0</small></h1><a href="guide.html">使い方ガイド ↗</a></header>
+  <p><strong>表示領域のある任意のHTMLコンテンツを、行と列に分割できます。</strong> カード、表、Canvasグラフ、画像など、既存の要素の上にグリッドを重ねてセルや範囲を選択できます。</p>
+  <form id="settings" class="toolbar">
+    <label>分割する内容
+      <select id="content" aria-controls="picture">
+        <option value="cards">HTMLカード</option>
+        <option value="table">HTMLの表</option>
+        <option value="chart">Canvasグラフ</option>
+        <option value="image">画像</option>
+      </select>
+    </label>
+    <label>縦の分割数<input id="rows" type="number" min="1" value="4" required></label>
+    <label>横の分割数<input id="cols" type="number" min="1" value="6" required></label>
+    <label>選択セルの色<input id="color" type="color" value="#f05b40"></label>
+    <button type="submit">分割数を適用</button>
+    <button id="clear-selection" type="button">選択解除</button>
+  </form>
+  <label id="image-picker" hidden>お手持ちの画像を使う<input id="image-file" type="file" accept="image/*"></label>
+  <p id="status" role="status">セルをタップするか、ドラッグして範囲を選択してください。</p>
+  <div class="layout">
+    <div id="picture" data-content="cards">
+      <div id="cards" class="panel cards">
+        <article><h2>受付済み</h2><p>32件</p></article>
+        <article><h2>対応中</h2><p>12件</p></article>
+        <article><h2>確認待ち</h2><p>8件</p></article>
+        <article><h2>完了</h2><p>24件</p></article>
+      </div>
+      <div id="table" class="panel table-panel" hidden>
+        <table>
+          <caption>月別出荷数</caption>
+          <thead><tr><th scope="col">月</th><th scope="col">東日本</th><th scope="col">西日本</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">4月</th><td>42</td><td>28</td></tr>
+            <tr><th scope="row">5月</th><td>56</td><td>34</td></tr>
+            <tr><th scope="row">6月</th><td>61</td><td>49</td></tr>
+            <tr><th scope="row">7月</th><td>72</td><td>53</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="chart" class="panel chart-panel" hidden>
+        <canvas id="shipments" role="img" aria-label="月別出荷数の合計。4月70件、5月90件、6月110件、7月125件"></canvas>
+      </div>
+      <div id="image" class="panel" hidden>
+        <img id="surface-image" src="assets/coast.svg" alt="海辺の風景">
+      </div>
+    </div>
+    <aside class="info">
+      <h2>選択したセル（0始まり）</h2>
+      <p id="coordinates">未選択</p>
+      <pre id="value">—</pre>
+      <p class="note">Shift＋クリックやShift＋矢印キーでも範囲を選択できます。結合した範囲のデータは保持され、解除すると戻ります。状態保存はこのページを開いている間だけ有効です。</p>
+    </aside>
+  </div>
+  <div class="operations" role="group" aria-label="セル操作">
+    <button id="select-row" type="button">現在の行を選択</button>
+    <button id="select-column" type="button">現在の列を選択</button>
+    <button id="merge-selection" type="button">選択範囲を結合</button>
+    <button id="unmerge-selection" type="button">選択範囲の結合を解除</button>
+    <button id="swap-corners" type="button">範囲の両端を入れ替え</button>
+    <button id="save-state" type="button">状態を保存</button>
+    <button id="restore-state" type="button" disabled>保存状態に戻す</button>
+  </div>
+</main></body></html>

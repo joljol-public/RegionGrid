@@ -1,0 +1,17 @@
+{
+  "name": "regiongrid",
+  "version": "1.0.0",
+  "description": "Dependency-free grid for dividing and selecting regions over any HTML content",
+  "license": "SEE LICENSE IN LICENSE",
+  "main": "./regiongrid.js",
+  "module": "./regiongrid.mjs",
+  "exports": {
+    ".": { "import": "./regiongrid.mjs", "require": "./regiongrid.js" },
+    "./regiongrid.css": "./regiongrid.css"
+  },
+  "files": ["regiongrid.js", "regiongrid.mjs", "regiongrid.css", "index.html", "demo.js", "samples/image-zoom.html", "guide.html", "guide-demos.html", "guide.css", "guide-demos.js", "README.md", "LICENSE", "assets", "tests"],
+  "scripts": {
+    "build": "node scripts/sync-api-comments.cjs && node scripts/build-esm.cjs && node scripts/build-guide.cjs",
+    "test": "node --test tests/regiongrid.test.cjs"
+  }
+}

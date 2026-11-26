@@ -1,0 +1,17 @@
+# Build and test artifacts
+/dist/
+/.test-artifacts/
+/coverage/
+/node_modules/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local environment and editor settings
+.env
+.env.*
+!.env.example
+/.vscode/
+/.idea/
+.DS_Store
+Thumbs.db
