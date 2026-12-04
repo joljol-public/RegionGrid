@@ -13,10 +13,12 @@ test('RegionGrid real-browser unit and sample integration tests', { timeout: 450
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/opt/google/chrome/chrome',
+    '/usr/bin/chromium', '/usr/bin/chromium-browser',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   ].find(candidate => candidate && existsSync(candidate));
   assert.ok(browser, 'Chrome/Edge was not found. Set REGIONGRID_BROWSER to its executable path.');
+  console.log(`Browser: ${browser}`);
   const profile = mkdtempSync(path.join(tmpdir(), 'regiongrid-test-'));
   let child, socket, closeBrowser;
   try {

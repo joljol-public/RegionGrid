@@ -10,6 +10,8 @@
 
 ビルド・テストは標準ライブラリだけを使用します。`npm install` は不要です。WindowsのPowerShellでnpm.ps1の実行が制限されている場合は `npm.cmd` を使用できます。
 
+このプロジェクトはZIPで配布します。package.jsonは開発コマンドと配布対象一覧の管理用で、`private: true` によりnpmレジストリへの公開を防ぎます。`npm test` はライブラリのブラウザー動作とビルドを検証するコマンドです。
+
 ## ディレクトリ構成と編集元
 
 ```text
@@ -101,13 +103,15 @@ npm run check
 npm test
 ```
 
-npm形式の配布内容は `npm pack --dry-run` で確認できます。`npm pack` の前にも生成物の整合性を自動検査します。GitHubへのpush・Release作成・npm publishは、このリポジトリのスクリプトやCIでは実行しません。
+CIはライブラリ本体とZIP配布物を検証します。npmパッケージの作成・公開は行いません。GitHubへのpush・Release作成も、このリポジトリのスクリプトやCIでは実行しません。
 
 ## GitHubでの公開
 
 `README.md`・`docs/installation.md`・`LICENSE` が公開対象に含まれていることを確認し、`npm run check`・`npm test`・`npm run package` を実行してから、用意したGitHubリポジトリへpushします。認証情報・環境設定・エディター設定・テスト生成物は `.gitignore` で除外します。すでにGitで追跡しているファイルにはignoreが効かないため、コミット対象の差分も確認してください。
 
 GitHub Actionsはpush・pull request・手動実行で、Windows / Linux × Node.js 22 / 24の組み合わせを検証します。依存パッケージのインストールや公開用のシークレットは不要で、読み取り権限のみ使用します。
+
+LinuxのCIではプリインストールされたGoogle Chromeとそのsandbox helperを明示して使用します。Ubuntuのユーザー名前空間制限による起動失敗を避け、ブラウザーのsandboxは有効なまま検証します。
 
 ルートのデモとHTMLガイドは相対パスで構成されており、静的HTTPサーバーからも配信できます。GitHub Pagesを利用する場合は、GitHub側で公開ブランチとルートディレクトリを設定してください。
 

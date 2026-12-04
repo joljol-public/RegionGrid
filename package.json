@@ -1,6 +1,7 @@
 {
   "name": "regiongrid",
   "version": "1.0.0",
+  "private": true,
   "description": "Dependency-free grid for dividing and selecting regions over any HTML content",
   "license": "SEE LICENSE IN LICENSE",
   "keywords": ["grid", "region", "selection", "overlay", "vanilla-js"],
@@ -32,7 +33,6 @@
     "test:browser": "node --test tests/regiongrid.test.cjs",
     "test:tooling": "node --test tests/tooling.test.cjs",
     "test:package": "python -m unittest discover -s tests -p test_package.py",
-    "package": "npm run check && python scripts/package-regiongrid.py",
-    "prepack": "npm run check"
+    "package": "npm run check && python scripts/package-regiongrid.py"
   }
 }

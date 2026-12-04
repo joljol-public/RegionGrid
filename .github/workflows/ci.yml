@@ -26,15 +26,25 @@ jobs:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       # All build and test tooling uses the standard libraries; no npm install.
-      - run: npm run check
-      - run: npm test
-      - run: npm run test:package
-      - run: npm run package
+      - name: Use installed Chrome and its sandbox on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          test -x /opt/google/chrome/chrome
+          test -x /opt/google/chrome/chrome-sandbox
+          echo "REGIONGRID_BROWSER=/opt/google/chrome/chrome" >> "$GITHUB_ENV"
+          echo "CHROME_DEVEL_SANDBOX=/opt/google/chrome/chrome-sandbox" >> "$GITHUB_ENV"
+      - name: Check generated library and guides
+        run: npm run check
+      - name: Test library in a real browser and verify builds
+        run: npm test
+      - name: Verify installation ZIP contents and freshness
+        run: npm run test:package
+      - name: Build ZIP distributions
+        run: npm run package
       - name: Check the extracted distribution
         working-directory: .test-artifacts/regiongrid-package/RegionGrid
         run: npm run check
       - name: Test the extracted distribution
         working-directory: .test-artifacts/regiongrid-package/RegionGrid
         run: npm test
-      - name: Check npm package contents
-        run: npm pack --dry-run
