@@ -3,6 +3,18 @@
 const example = (id, title, description, methods, run) => ({ id, title, description, methods, run });
 
 module.exports = [
+  example('region-controls', '領域の操作・座標・表示を調整する', 'セルを選んで座標を確認し、操作の切り替えや外周線・ラベルを試してください。',
+    ['setInteractionEnabled', 'getSelectedRect', 'setOptions', 'setSelectionStyle', 'setCellLabel', 'getCellLabel'], function (grid, RegionGrid, host, demo) {
+      grid.setOptions({ height: 200, gap: 4, label: '領域選択のサンプル' });
+      grid.setCellLabel(0, 0, '受付').setCellLabel(0, 1, '待合室');
+      grid.setSelectionStyle({ outlineColor: '#e35d35', outlineWidth: 3, dimColor: 'rgba(0,0,0,.2)' });
+      const show = () => demo.show(JSON.stringify({ px: grid.getSelectedRect(), ratio: grid.getSelectedRect({ unit: 'ratio' }), label: grid.getCellLabel(0, 0) }));
+      host.addEventListener('regiongrid:select', show);
+      demo.button('操作を切り替え', () => { grid.setInteractionEnabled(!grid.interactionEnabled); demo.show(`操作 ${grid.interactionEnabled ? '有効' : '無効'}`); });
+      demo.button('高さを変更', () => { grid.setOptions({ height: 260 }); show(); });
+      demo.button('座標を確認', show);
+      grid.selectRange(0, 0, 1, 1);
+    }),
   example('inventory', '在庫数を確認して更新する', '数量セルを選び、入庫を記録してください。更新前の値から新しい数量を計算し、表示と照合できます。',
     ['fromArray', 'get', 'set', 'cell', 'clear', 'toArray'], function (grid, RegionGrid, host, demo) {
       grid.fromArray([['コーヒー豆', 12], ['紅茶', 8], ['ココア', 5]]);

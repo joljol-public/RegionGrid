@@ -11,8 +11,12 @@ async function runPreview(source, id) {
   const host = document.getElementById('preview');
   const toolbar = document.getElementById('toolbar');
   const summary = document.getElementById('summary');
+  let layoutReady;
+  const firstLayout = new Promise(resolve => { layoutReady = resolve; });
   new ResizeObserver(([entry]) => {
     parent.postMessage({ type: 'regiongrid-demo', id, height: Math.ceil(entry.borderBoxSize[0].blockSize) }, '*');
+    if (entry.contentRect.width > 0) layoutReady();
+    if (completed) showResult();
   }).observe(document.getElementById('example'));
   let grid = new RegionGrid(host, {
     data: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]], height: 180,
@@ -23,7 +27,12 @@ async function runPreview(source, id) {
   /** 操作後もセルデータとログの最新状態を結果欄へ反映します。 */
   function showResult() {
     let state;
-    try { state = { data: grid.toArray(), selected: grid.selected, selectedRange: grid.selectedRange, merges: grid.merges }; }
+    try {
+      state = { data: grid.toArray(), selected: grid.selected, selectedRange: grid.selectedRange, merges: grid.merges,
+        interactionEnabled: grid.interactionEnabled, selectionStyle: grid.selectionStyle,
+        selectedRect: grid.getSelectedRect(),
+        selectedLabel: grid.selected ? grid.getCellLabel(grid.selected.row, grid.selected.col) : null };
+    }
     catch (_) { state = 'グリッドは破棄されました。'; }
     report('passed', stringify({ response, state, summary: summary.textContent, console: logs }));
   }
@@ -80,6 +89,7 @@ async function runPreview(source, id) {
     };
   }
   try {
+    await firstLayout;
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     const run = new AsyncFunction('grid', 'RegionGrid', 'host', 'console', 'demo', '"use strict";\n' + source);
     response = await run(grid, RegionGrid, host, previewConsole, demo);

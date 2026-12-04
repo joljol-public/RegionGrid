@@ -6,6 +6,12 @@ const arg = (name, type, description) => [name, type, description];
 /** 1関数の仕様をまとめます。 */
 const entry = (name, signature, description, args, returns, note = '') => ({ name, signature, description, args, returns, note });
 module.exports = [
+  entry('setInteractionEnabled', 'grid.setInteractionEnabled(enabled = true)', 'マウス・タッチ・キーボード操作を切り替えます。', [arg('enabled', 'boolean', 'falseでグリッド全体を操作対象から外し、重ね表示の背面にあるリンクやボタンを操作可能にします。')], '同じRegionGridインスタンス。', '選択状態とタッチ設定は保持します。無効中もselectなどのAPI操作は可能です。interactionEnabledで現在値を取得します。'),
+  entry('getSelectedRect', "grid.getSelectedRect({ unit = 'px' } = {})", '選択された表示セルを囲む長方形を取得します。', [arg('options.unit', 'px / ratio', 'pxは表示上のCSSピクセル。ratioは親要素の表示幅・高さに対する割合。')], '{left, top, width, height}またはnull。親要素のborder-box左上が原点です。', '未選択ならnull。ratioで親の大きさが0ならnull。結合・隙間・スクロールを反映し、readonlyのセルは除外します。はみ出し・スクロールにより割合が0〜1の外になる場合があります。画像の自然ピクセルではありません。'),
+  entry('setOptions', 'grid.setOptions(options = {})', '高さ・隙間・領域名を後から変更します。', [arg('options.height / cellHeight', 'number / string', '全体の高さ / auto時の行の最小高さ。cellHeightはnullで既定値へ戻します。'), arg('options.gap', 'number / string', 'セル間の隙間。数値はpx。'), arg('options.label', 'string', '支援技術向けの領域名。')], '同じRegionGridインスタンス。', '不正・未知の設定は反映前に例外。データ・結合・選択を保持して再描画します。行列数はresize、枠線などは専用メソッドで変更します。重ね表示の高さは親要素の高さが優先です。'),
+  entry('setSelectionStyle', 'grid.setSelectionStyle(options = {})', '選択範囲の外周線と非選択セルの暗転色を設定します。', [arg('options.outlineColor / dimColor', 'CSS色string / null', '外周線の色 / 非選択セルに重ねる色。nullで透明へ戻す。'), arg('options.outlineWidth', 'number / string', '外周線の幅。数値はpx。0で非表示。')], '同じRegionGridインスタンス。', '部分更新です。初期状態は外周線・暗転とも透明。selectionStyleは設定のコピーを返します。外周線は選択セル全体を囲み、親サイズ変更にも追従します。'),
+  entry('setCellLabel', 'grid.setCellLabel(row, col, label = null)', 'セルの説明をツールチップと読み上げ用ラベルに設定します。', [arg('row / col', '整数', '0始まりの元のセル座標。'), arg('label', 'string / null', 'テキスト。nullで座標の既定ラベルへ戻します。')], '同じRegionGridインスタンス。', '結合セルでは左上のラベルを表示します。隠れた座標のラベルも保持し、結合解除で再表示します。save / restoreに対応します。'),
+  entry('getCellLabel', 'grid.getCellLabel(row, col)', 'セルに明示設定した説明を取得します。', [arg('row / col', '整数', '0始まりの元のセル座標。')], 'stringまたはnull（未設定）。'),
   entry('dropdown', 'RegionGrid.dropdown(items, { value, label, disabled = false } = {})', '配列やJSONからプルダウンのセルデータを作成します。', [arg('items', '配列 / object', '文字列・数値・booleanの配列、{value, label, disabled}の配列、または{値: 表示名}のJSONオブジェクト。値は重複不可。'), arg('options.value', 'string / number / boolean / null', '初期選択値。省略時は最初の有効な選択肢。nullで未選択。'), arg('options.label / disabled', 'string / boolean', '支援技術向けラベル / 全体の操作を無効化。')], '{type: "select", options, value, label, disabled}。JSONで保存可能。'),
   entry('setDropdown', 'grid.setDropdown(row, col, items, options = {})', '1セル内にプルダウンを配置します。', [arg('row / col', '整数', '0始まりの配置位置。'), arg('items / options', '配列・JSON / object', 'RegionGrid.dropdownと同じ形式。')], '同じRegionGridインスタンス。', '配列やJSONは通常のsetではデータとして表示します。プルダウン表示はこの関数、RegionGrid.dropdown、またはtype: selectのJSONを使用してください。'),
   entry('setDropdownValue', 'grid.setDropdownValue(row, col, value)', 'プルダウンの選択値を変更します。', [arg('row / col', '整数', 'プルダウンがある座標。'), arg('value', 'string / number / boolean / null', '登録済みの値、または未選択を表すnull。元の型を保持。')], '同じRegionGridインスタンス。選択値はgrid.get(row, col).valueで取得。', '画面からの変更とAPIからの変更でregiongrid:inputを通知します。detailはrow・col・value・previous・grid。regiongrid:changeのactionはinputです。'),
@@ -20,6 +26,8 @@ module.exports = [
     arg('options.gap', 'number / string', '隙間。既定0px。数値はpx。'),
     arg('options.border', 'object', 'color・width・style・radius。詳細はsetBorder。'),
     arg('options.backgroundColor', 'string / null', '全セルの背景色。既定null。'),
+    arg('options.interactionEnabled', 'boolean', '操作を受け取るか。既定true。'),
+    arg('options.selectionStyle', 'object', 'outlineColor・outlineWidth・dimColor。詳細はsetSelectionStyle。'),
     arg('options.selectionColor / label', 'string', '選択の重ね色（既定は透明）/ 領域名（既定2D data grid）。'),
     arg('options.render', 'function', 'render(value, {row, col, cell, grid})。DOM・文字列を返すか、cellを編集してundefinedを返す。')
   ], '新しいRegionGridインスタンス。', '外部依存は不要です。img・canvas・tableなどは対象外。mode・cellWidth・columnHeadersは未対応です。'),
@@ -63,7 +71,7 @@ module.exports = [
   entry('getCellBackground', 'grid.getCellBackground(row, col)', '指定座標の背景色設定を優先順位に従って取得します。', [arg('row / col', '整数', '0始まりの元の座標。結合で隠れた位置も個別に取得可能。')], '設定したCSS色文字列、またはnull（専用APIでの設定なし）。CSS計算後の色ではありません。', '背景色はrender・clear・全体置換でも座標単位で保持します。縮小時に範囲外の設定を削除し、save / restoreにも含めます。'),
   entry('setBorder', 'grid.setBorder(options = {})', '枠線設定を部分更新します。', [arg('options.color / style', 'string / null', 'CSS色 / 線種。nullで明示設定を解除。'), arg('options.width / radius', '非負数 / string / null', '幅 / 角丸。数値はpx。0で非表示、nullで明示設定を解除。')], '同じRegionGridインスタンス。', '未知のキー・不正な値は反映前に例外になります。'),
   entry('setSelectionColor', 'grid.setSelectionColor(color = null)', '選択範囲の上に重ねる色を変更します。', [arg('color', 'CSS色string / null', '半透明色を推奨。nullは明示設定を解除し、既定の透明へ戻します。')], '同じRegionGridインスタンス。'),
-  entry('save', 'grid.save()', 'データ・結合・選択・表示設定を保存します。', [], '独立したJSON互換オブジェクト。readonlyが設定されたセル・行・列も保存します。', '関数・DOM・undefined・非有限数・循環参照などは例外。画像本体・親CSS・render関数・イベントリスナーは含めません。blob URLはページを閉じると無効です。'),
+  entry('save', 'grid.save()', 'データ・結合・選択・表示設定を保存します。', [], '独立したJSON互換オブジェクト。readonlyが設定されたセル・行・列、セルラベル、操作の有効状態、選択範囲の表示設定も保存します。', '関数・DOM・undefined・非有限数・循環参照などは例外。画像本体・親CSS・render関数・イベントリスナー・タッチジェスチャーの設定は含めません。blob URLはページを閉じると無効です。'),
   entry('restore', 'grid.restore(snapshot)', 'saveで保存した状態を復元します。', [arg('snapshot', 'object', 'saveの戻り値、またはそのJSONを解析した値。versionは1。')], '同じRegionGridインスタンス。', '構造・結合・選択を検証してから反映し、実行中のloadを中止します。復元先のrender関数とイベントリスナーを使用します。'),
   entry('destroy', 'grid.destroy()', '生成DOM・リスナーを取り除き、取得を中止します。', [], 'undefined。複数回呼び出しても問題ありません。', '同じhostに再初期化できます。破棄後の操作は例外になります。')
 ];

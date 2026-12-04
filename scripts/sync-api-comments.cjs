@@ -5,6 +5,9 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const api = new Map(require('./api-reference.cjs').map(item => [item.name, item]));
 const internal = {
+  _applyCellLabel: ['セルの説明をtitleとaria-labelへ反映します。', 'cell: セル要素、row / col: 元の座標。', 'undefined。未設定の場合は座標ラベルを使用。'],
+  _syncSelectionDecoration: ['選択セルの表示領域から外周線の位置を更新します。', 'なし。', 'undefined。装飾はセルDOMを増やさずCSSで描画。'],
+  _prepareValue: ['標準セル記述子を状態変更前に検証し、プルダウンを正規化します。', 'value: セルに配置する値。', '検証済みの値。不正なプルダウン・画像スライスは反映前に例外。'],
   bindTouchGestures: ['タッチの開始・移動・終了からジェスチャーを判定します。', 'grid: RegionGrid、swipe: 1本指ドラッグをスワイプとして扱うか。', '設定値、開始処理、停止処理。停止時はリスナーとタイマーを解除し、進行中のピンチ情報を返す。'],
   _setOverlay: ['既存コンテンツの上に透明グリッドを配置し、必要な親要素の位置指定を管理します。', 'enabled: 重ね表示するか。', 'undefined。無効化・破棄時はライブラリが設定した親の位置指定を元に戻す。'],
   _setBackground: ['背景色を検証して指定スコープへ保存し、全セルの表示を更新します。', 'scope: color / rows / columns / cells、key: 対象キー、color: CSS色またはnull。', '同じRegionGridインスタンス。不正な色は変更前にTypeError。'],
@@ -47,6 +50,7 @@ const internal = {
   _keepSelection: ['サイズ変更・結合変更後の結合と選択を有効範囲へ整えます。', 'なし。', 'undefined。範囲外の結合・選択は除去。']
 };
 const getters = {
+  interactionEnabled: 'ユーザーによるグリッド操作が有効かを返します。', selectionStyle: '選択表示設定のコピーを返します。',
   rows: '現在の行数を返します。', cols: '現在の列数を返します。', selected: '選択終点の表示座標のコピー、またはnullを返します。',
   selectedRange: '選択長方形のコピー、またはnullを返します。', merges: '結合一覧と各長方形のコピーを返します。',
   loading: 'loadが実行中かをbooleanで返します。', error: '直近の取得エラー、またはnullを返します。', border: '明示設定した枠線オプションのコピーを返します。'
@@ -56,7 +60,7 @@ const getters = {
 function comment(indent, lines) {
   return `${indent}/** @regiongrid-doc\n${lines.map(line => `${indent} * ${line}`).join('\n')}\n${indent} */\n`;
 }
-let source = fs.readFileSync(path.join(root, 'regiongrid.js'), 'utf8').replace(/\r\n/g, '\n');
+let source = fs.readFileSync(path.join(root, 'src/regiongrid.js'), 'utf8').replace(/\r\n/g, '\n');
 source = source.replace(/^ *\/\*\* @regiongrid-doc\n[\s\S]*?^ *\*\/\n/gm, '');
 source = source.replace(/^    ((?:static |async )?(\w+)\([^\n]*\) \{)/gm, (line, signature, name) => {
   const item = api.get(name);
@@ -71,5 +75,5 @@ source = source.replace(/^  function (\w+)\(/gm, (line, name) => {
   if (!lines) throw new Error(`Missing helper documentation: ${name}`);
   return comment('  ', [lines[0], `引数: ${lines[1]}`, `戻り値: ${lines[2]}`]) + line;
 });
-fs.writeFileSync(path.join(root, 'regiongrid.js'), source);
+require('./lib/generated.cjs').writeGenerated('src/regiongrid.js', source);
 console.log('Public API, internal helper, and accessor comments synchronized.');

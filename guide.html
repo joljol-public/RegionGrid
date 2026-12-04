@@ -7,6 +7,12 @@
 <header class="header"><a class="brand" href="index.html"><span aria-hidden="true">▦</span> RegionGrid</a>
 <div class="page-links"><a href="guide.html" aria-current="page">関数ガイド</a><a href="guide-demos.html">操作デモ</a></div></header>
 <div class="layout"><aside><nav aria-label="目次"><a href="#getting-started">導入</a>
+<a href="#api-setInteractionEnabled">setInteractionEnabled()</a>
+<a href="#api-getSelectedRect">getSelectedRect()</a>
+<a href="#api-setOptions">setOptions()</a>
+<a href="#api-setSelectionStyle">setSelectionStyle()</a>
+<a href="#api-setCellLabel">setCellLabel()</a>
+<a href="#api-getCellLabel">getCellLabel()</a>
 <a href="#api-dropdown">RegionGrid.dropdown()</a>
 <a href="#api-setDropdown">setDropdown()</a>
 <a href="#api-setDropdownValue">setDropdownValue()</a>
@@ -66,12 +72,60 @@
 &lt;/script&gt;</code></pre></figure>
 <p>画像やHTMLがコンテナーにあれば、その上に透明グリッドを重ねます。overlay: trueで重ね表示を明示し、overlay: falseで通常のデータ配置にできます。重ね表示では親の高さを使用し、グリッドがクリックを受け取ります。</p>
 <p>ドラッグ・Shift＋クリック・Shift＋矢印で範囲選択、Shift＋Spaceで行選択、Ctrl＋Spaceで列選択、Ctrl＋Shift＋Spaceで全選択、Escapeで選択解除。結合にかかる選択は結合全体へ広げます。セル上のタッチ操作はドラッグ選択を優先します。</p>
-</section><section class="api-entry" id="api-dropdown" data-function="dropdown">
+</section><section class="api-entry" id="api-setInteractionEnabled" data-function="setInteractionEnabled">
+    <h2>setInteractionEnabled()<a class="anchor" href="#api-setInteractionEnabled" aria-label="この関数へのリンク">#</a></h2>
+    <p>マウス・タッチ・キーボード操作を切り替えます。</p><pre class="signature"><code>grid.setInteractionEnabled(enabled = true)</code></pre>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>enabled</td><td>boolean</td><td>falseでグリッド全体を操作対象から外し、重ね表示の背面にあるリンクやボタンを操作可能にします。</td></tr></tbody></table></div>
+    <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
+    <p class="api-note">選択状態とタッチ設定は保持します。無効中もselectなどのAPI操作は可能です。interactionEnabledで現在値を取得します。</p>
+    <p class="related-links">操作例 <a href="guide-demos.html#demo-region-controls">領域の操作・座標・表示を調整する</a></p>
+  </section>
+<section class="api-entry" id="api-getSelectedRect" data-function="getSelectedRect">
+    <h2>getSelectedRect()<a class="anchor" href="#api-getSelectedRect" aria-label="この関数へのリンク">#</a></h2>
+    <p>選択された表示セルを囲む長方形を取得します。</p><pre class="signature"><code>grid.getSelectedRect({ unit = 'px' } = {})</code></pre>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>options.unit</td><td>px / ratio</td><td>pxは表示上のCSSピクセル。ratioは親要素の表示幅・高さに対する割合。</td></tr></tbody></table></div>
+    <h3>戻り値・レスポンス</h3><p>{left, top, width, height}またはnull。親要素のborder-box左上が原点です。</p>
+    <p class="api-note">未選択ならnull。ratioで親の大きさが0ならnull。結合・隙間・スクロールを反映し、readonlyのセルは除外します。はみ出し・スクロールにより割合が0〜1の外になる場合があります。画像の自然ピクセルではありません。</p>
+    <p class="related-links">操作例 <a href="guide-demos.html#demo-region-controls">領域の操作・座標・表示を調整する</a></p>
+  </section>
+<section class="api-entry" id="api-setOptions" data-function="setOptions">
+    <h2>setOptions()<a class="anchor" href="#api-setOptions" aria-label="この関数へのリンク">#</a></h2>
+    <p>高さ・隙間・領域名を後から変更します。</p><pre class="signature"><code>grid.setOptions(options = {})</code></pre>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>options.height / cellHeight</td><td>number / string</td><td>全体の高さ / auto時の行の最小高さ。cellHeightはnullで既定値へ戻します。</td></tr><tr><td>options.gap</td><td>number / string</td><td>セル間の隙間。数値はpx。</td></tr><tr><td>options.label</td><td>string</td><td>支援技術向けの領域名。</td></tr></tbody></table></div>
+    <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
+    <p class="api-note">不正・未知の設定は反映前に例外。データ・結合・選択を保持して再描画します。行列数はresize、枠線などは専用メソッドで変更します。重ね表示の高さは親要素の高さが優先です。</p>
+    <p class="related-links">操作例 <a href="guide-demos.html#demo-region-controls">領域の操作・座標・表示を調整する</a></p>
+  </section>
+<section class="api-entry" id="api-setSelectionStyle" data-function="setSelectionStyle">
+    <h2>setSelectionStyle()<a class="anchor" href="#api-setSelectionStyle" aria-label="この関数へのリンク">#</a></h2>
+    <p>選択範囲の外周線と非選択セルの暗転色を設定します。</p><pre class="signature"><code>grid.setSelectionStyle(options = {})</code></pre>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>options.outlineColor / dimColor</td><td>CSS色string / null</td><td>外周線の色 / 非選択セルに重ねる色。nullで透明へ戻す。</td></tr><tr><td>options.outlineWidth</td><td>number / string</td><td>外周線の幅。数値はpx。0で非表示。</td></tr></tbody></table></div>
+    <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
+    <p class="api-note">部分更新です。初期状態は外周線・暗転とも透明。selectionStyleは設定のコピーを返します。外周線は選択セル全体を囲み、親サイズ変更にも追従します。</p>
+    <p class="related-links">操作例 <a href="guide-demos.html#demo-region-controls">領域の操作・座標・表示を調整する</a></p>
+  </section>
+<section class="api-entry" id="api-setCellLabel" data-function="setCellLabel">
+    <h2>setCellLabel()<a class="anchor" href="#api-setCellLabel" aria-label="この関数へのリンク">#</a></h2>
+    <p>セルの説明をツールチップと読み上げ用ラベルに設定します。</p><pre class="signature"><code>grid.setCellLabel(row, col, label = null)</code></pre>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row / col</td><td>整数</td><td>0始まりの元のセル座標。</td></tr><tr><td>label</td><td>string / null</td><td>テキスト。nullで座標の既定ラベルへ戻します。</td></tr></tbody></table></div>
+    <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
+    <p class="api-note">結合セルでは左上のラベルを表示します。隠れた座標のラベルも保持し、結合解除で再表示します。save / restoreに対応します。</p>
+    <p class="related-links">操作例 <a href="guide-demos.html#demo-region-controls">領域の操作・座標・表示を調整する</a></p>
+  </section>
+<section class="api-entry" id="api-getCellLabel" data-function="getCellLabel">
+    <h2>getCellLabel()<a class="anchor" href="#api-getCellLabel" aria-label="この関数へのリンク">#</a></h2>
+    <p>セルに明示設定した説明を取得します。</p><pre class="signature"><code>grid.getCellLabel(row, col)</code></pre>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row / col</td><td>整数</td><td>0始まりの元のセル座標。</td></tr></tbody></table></div>
+    <h3>戻り値・レスポンス</h3><p>stringまたはnull（未設定）。</p>
+
+    <p class="related-links">操作例 <a href="guide-demos.html#demo-region-controls">領域の操作・座標・表示を調整する</a></p>
+  </section>
+<section class="api-entry" id="api-dropdown" data-function="dropdown">
     <h2>RegionGrid.dropdown()<a class="anchor" href="#api-dropdown" aria-label="この関数へのリンク">#</a></h2>
     <p>配列やJSONからプルダウンのセルデータを作成します。</p><pre class="signature"><code>RegionGrid.dropdown(items, { value, label, disabled = false } = {})</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>items</td><td>配列 / object</td><td>文字列・数値・booleanの配列、{value, label, disabled}の配列、または{値: 表示名}のJSONオブジェクト。値は重複不可。</td></tr><tr><td>options.value</td><td>string / number / boolean / null</td><td>初期選択値。省略時は最初の有効な選択肢。nullで未選択。</td></tr><tr><td>options.label / disabled</td><td>string / boolean</td><td>支援技術向けラベル / 全体の操作を無効化。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>{type: &quot;select&quot;, options, value, label, disabled}。JSONで保存可能。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-order-status">発送の進捗を入力する</a></p>
   </section>
 <section class="api-entry" id="api-setDropdown" data-function="setDropdown">
@@ -93,7 +147,7 @@
 <section class="api-entry" id="api-constructor" data-function="constructor">
     <h2>new RegionGrid()<a class="anchor" href="#api-constructor" aria-label="この関数へのリンク">#</a></h2>
     <p>HTMLコンテナーにグリッドを作成します。</p><pre class="signature"><code>new RegionGrid(target, options = {})</code></pre>
-    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>target</td><td>string / HTMLElement</td><td>CSSセレクターまたはdivを子として表示できるHTML要素。同じ要素への二重初期化は不可。</td></tr><tr><td>options.rows / cols</td><td>正の整数</td><td>行・列数。既定は3 / 4。data指定時は配列から推定。</td></tr><tr><td>options.data</td><td>二次元配列</td><td>空でない長方形。rows / colsを併記する場合は一致が必要。</td></tr><tr><td>options.readonlyCells</td><td>Array&lt;{row, col}&gt;</td><td>初期状態で選択できない0始まりのセル座標。既定は空配列。</td></tr><tr><td>options.readonlyRows / readonlyColumns</td><td>number[]</td><td>初期状態で選択できない0始まりの行 / 列番号。既定は空配列。</td></tr><tr><td>options.overlay</td><td>boolean</td><td>既存の子要素がある場合は既定true。画像やHTMLの上に透明グリッドを重ねます。falseで通常のデータ配置。重ね表示は親領域の大きさに追従し、heightより親の高さを優先します。</td></tr><tr><td>options.height / cellHeight</td><td>number / string</td><td>全体の高さ（既定auto）/ auto時の行の最小高さ（既定120px）。数値はpx。</td></tr><tr><td>options.gap</td><td>number / string</td><td>隙間。既定0px。数値はpx。</td></tr><tr><td>options.border</td><td>object</td><td>color・width・style・radius。詳細はsetBorder。</td></tr><tr><td>options.backgroundColor</td><td>string / null</td><td>全セルの背景色。既定null。</td></tr><tr><td>options.selectionColor / label</td><td>string</td><td>選択の重ね色（既定は透明）/ 領域名（既定2D data grid）。</td></tr><tr><td>options.render</td><td>function</td><td>render(value, {row, col, cell, grid})。DOM・文字列を返すか、cellを編集してundefinedを返す。</td></tr></tbody></table></div>
+    <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>target</td><td>string / HTMLElement</td><td>CSSセレクターまたはdivを子として表示できるHTML要素。同じ要素への二重初期化は不可。</td></tr><tr><td>options.rows / cols</td><td>正の整数</td><td>行・列数。既定は3 / 4。data指定時は配列から推定。</td></tr><tr><td>options.data</td><td>二次元配列</td><td>空でない長方形。rows / colsを併記する場合は一致が必要。</td></tr><tr><td>options.readonlyCells</td><td>Array&lt;{row, col}&gt;</td><td>初期状態で選択できない0始まりのセル座標。既定は空配列。</td></tr><tr><td>options.readonlyRows / readonlyColumns</td><td>number[]</td><td>初期状態で選択できない0始まりの行 / 列番号。既定は空配列。</td></tr><tr><td>options.overlay</td><td>boolean</td><td>既存の子要素がある場合は既定true。画像やHTMLの上に透明グリッドを重ねます。falseで通常のデータ配置。重ね表示は親領域の大きさに追従し、heightより親の高さを優先します。</td></tr><tr><td>options.height / cellHeight</td><td>number / string</td><td>全体の高さ（既定auto）/ auto時の行の最小高さ（既定120px）。数値はpx。</td></tr><tr><td>options.gap</td><td>number / string</td><td>隙間。既定0px。数値はpx。</td></tr><tr><td>options.border</td><td>object</td><td>color・width・style・radius。詳細はsetBorder。</td></tr><tr><td>options.backgroundColor</td><td>string / null</td><td>全セルの背景色。既定null。</td></tr><tr><td>options.interactionEnabled</td><td>boolean</td><td>操作を受け取るか。既定true。</td></tr><tr><td>options.selectionStyle</td><td>object</td><td>outlineColor・outlineWidth・dimColor。詳細はsetSelectionStyle。</td></tr><tr><td>options.selectionColor / label</td><td>string</td><td>選択の重ね色（既定は透明）/ 領域名（既定2D data grid）。</td></tr><tr><td>options.render</td><td>function</td><td>render(value, {row, col, cell, grid})。DOM・文字列を返すか、cellを編集してundefinedを返す。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>新しいRegionGridインスタンス。</p>
     <p class="api-note">外部依存は不要です。img・canvas・tableなどは対象外。mode・cellWidth・columnHeadersは未対応です。</p>
     <p class="related-links">操作例 <a href="guide-demos.html#demo-floor-plan">フロア案内で区画を指定する</a></p>
@@ -103,7 +157,7 @@
     <p>元の座標の値を取得します。</p><pre class="signature"><code>grid.get(row, col)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row / col</td><td>整数</td><td>0始まりの行・列。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>保存されている値。オブジェクトは参照を返します。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-inventory">在庫数を確認して更新する</a></p>
   </section>
 <section class="api-entry" id="api-set" data-function="set">
@@ -151,7 +205,7 @@
     <p>セルが選択不可か確認します。</p><pre class="signature"><code>grid.isCellReadonly(row, col)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row / col</td><td>整数</td><td>0始まりのセル座標。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>boolean。セル・行・列の設定を考慮し、結合セルでは結合全体の状態を返します。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-schedule">作業予定を選択・結合する</a></p>
   </section>
 <section class="api-entry" id="api-select" data-function="select">
@@ -159,7 +213,7 @@
     <p>セルを選択します。結合セルは全体を選択します。</p><pre class="signature"><code>grid.select(row, col, { focus = false } = {})</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row / col</td><td>整数</td><td>選択位置。結合内は左上に正規化。</td></tr><tr><td>options.focus</td><td>boolean</td><td>trueで選択セルへフォーカス。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-schedule">作業予定を選択・結合する</a></p>
   </section>
 <section class="api-entry" id="api-selectRange" data-function="selectRange">
@@ -191,7 +245,7 @@
     <p>セル・範囲の選択を解除します。</p><pre class="signature"><code>grid.deselect()</code></pre>
     <h3>引数</h3><p>引数なし。</p>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-schedule">作業予定を選択・結合する</a></p>
   </section>
 <section class="api-entry" id="api-getSelectedData" data-function="getSelectedData">
@@ -215,7 +269,7 @@
     <p>指定位置を含む結合を解除します。</p><pre class="signature"><code>grid.unmerge(row, col)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row / col</td><td>整数</td><td>結合内の任意の座標。結合がなければ何もしません。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-schedule">作業予定を選択・結合する</a></p>
   </section>
 <section class="api-entry" id="api-unmergeAll" data-function="unmergeAll">
@@ -223,7 +277,7 @@
     <p>すべての結合を解除します。</p><pre class="signature"><code>grid.unmergeAll()</code></pre>
     <h3>引数</h3><p>引数なし。</p>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-schedule">作業予定を選択・結合する</a></p>
   </section>
 <section class="api-entry" id="api-swap" data-function="swap">
@@ -239,7 +293,7 @@
     <p>ビューポート上の座標からセルを取得します。</p><pre class="signature"><code>grid.getCellFromPoint(clientX, clientY)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>clientX / clientY</td><td>有限数</td><td>PointerEvent.clientX / clientYと同じCSSピクセル。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>{row, col}。隙間・領域外ならnull。結合は左上。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-floor-plan">フロア案内で区画を指定する</a></p>
   </section>
 <section class="api-entry" id="api-getCellFromPixel" data-function="getCellFromPixel">
@@ -247,7 +301,7 @@
     <p>オブジェクト引数で座標からセルを取得します。</p><pre class="signature"><code>grid.getCellFromPixel({ left, top })</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>position.left / top</td><td>有限数</td><td>ビューポート基準のCSSピクセル。getCellFromPointと同じ基準。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>{row, col}またはnull。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-floor-plan">フロア案内で区画を指定する</a></p>
   </section>
 <section class="api-entry" id="api-toArray" data-function="toArray">
@@ -255,7 +309,7 @@
     <p>全セルの元の値を取得します。</p><pre class="signature"><code>grid.toArray()</code></pre>
     <h3>引数</h3><p>引数なし。</p>
     <h3>戻り値・レスポンス</h3><p>行ごとの浅いコピーの二次元配列。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-inventory">在庫数を確認して更新する</a></p>
   </section>
 <section class="api-entry" id="api-fromArray" data-function="fromArray">
@@ -271,7 +325,7 @@
     <p>一次元配列を折り返して配置します。</p><pre class="signature"><code>grid.fromItems(items, { cols = grid.cols, map = value =&gt; value } = {})</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>items</td><td>配列</td><td>空配列も可。不足するセルはnull。</td></tr><tr><td>options.cols</td><td>正の整数</td><td>列数。</td></tr><tr><td>options.map</td><td>function</td><td>map(value, index)で表示用の値へ変換。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-import-orders">出荷データを取り込んで差分を反映する</a></p>
   </section>
 <section class="api-entry" id="api-fromRecords" data-function="fromRecords">
@@ -279,7 +333,7 @@
     <p>レコードのフィールドを行・列に展開します。</p><pre class="signature"><code>grid.fromRecords(records, { columns } = {})</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>records</td><td>object[]</td><td>各要素はオブジェクト。空配列ではcolumnsが必須。</td></tr><tr><td>options.columns</td><td>配列</td><td>文字列キーまたは{key, value, map, label}。省略時は先頭レコードのキー。</td></tr><tr><td>column.key / value / map</td><td>string / function</td><td>keyはprofile.nameのようなパス。value(record, index)で取得、map(value, record, index)で変換。labelは列定義のメタデータで見出し表示はありません。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-import-orders">出荷データを取り込んで差分を反映する</a></p>
   </section>
 <section class="api-entry" id="api-setRange" data-function="setRange">
@@ -295,7 +349,7 @@
     <p>離れた複数セルをまとめて変更します。</p><pre class="signature"><code>grid.setMany(changes)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>changes</td><td>Array&lt;{row, col, value}&gt;</td><td>すべての座標を検証してから反映。空配列も可。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-import-orders">出荷データを取り込んで差分を反映する</a></p>
   </section>
 <section class="api-entry" id="api-splitImage" data-function="splitImage">
@@ -311,7 +365,7 @@
     <p>単一セル用の画像記述子を作成します。</p><pre class="signature"><code>RegionGrid.image(src, { alt = &quot;&quot;, fit = &quot;cover&quot; } = {})</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>src</td><td>空でないstring</td><td>画像URL。</td></tr><tr><td>options.alt</td><td>string</td><td>代替テキスト。</td></tr><tr><td>options.fit</td><td>string</td><td>cover / contain / fill / none / scale-down。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>{type: &quot;image&quot;, src, alt, fit}。DOM生成や読込完了の待機は行いません。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-photo-layout">写真の編集範囲を選ぶ</a></p>
   </section>
 <section class="api-entry" id="api-load" data-function="load">
@@ -327,7 +381,7 @@
     <p>実行中のloadを中止します。</p><pre class="signature"><code>grid.cancelLoad()</code></pre>
     <h3>引数</h3><p>引数なし。</p>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。loadのPromiseはAbortErrorでrejectします。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-receiving">入荷予定を更新・中止する</a></p>
   </section>
 <section class="api-entry" id="api-resize" data-function="resize">
@@ -359,7 +413,7 @@
     <p>現在のデータから全セルを再描画します。</p><pre class="signature"><code>grid.render()</code></pre>
     <h3>引数</h3><p>引数なし。</p>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-save-board">取り置きボードを保存・復元する</a></p>
   </section>
 <section class="api-entry" id="api-setBackgroundColor" data-function="setBackgroundColor">
@@ -383,7 +437,7 @@
     <p>指定行の背景色を設定します。</p><pre class="signature"><code>grid.setRowBackground(row, color = null)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>row</td><td>整数</td><td>0始まりの行番号。</td></tr><tr><td>color</td><td>CSS色string / null</td><td>nullで行指定を解除。列指定より優先、セル指定より低い優先度。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-colors">予約表を状態ごとに色分けする</a></p>
   </section>
 <section class="api-entry" id="api-setColumnBackground" data-function="setColumnBackground">
@@ -391,7 +445,7 @@
     <p>指定列の背景色を設定します。</p><pre class="signature"><code>grid.setColumnBackground(col, color = null)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>col</td><td>整数</td><td>0始まりの列番号。</td></tr><tr><td>color</td><td>CSS色string / null</td><td>nullで列指定を解除。行・セル指定があればそちらを優先。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-colors">予約表を状態ごとに色分けする</a></p>
   </section>
 <section class="api-entry" id="api-getCellBackground" data-function="getCellBackground">
@@ -415,15 +469,15 @@
     <p>選択範囲の上に重ねる色を変更します。</p><pre class="signature"><code>grid.setSelectionColor(color = null)</code></pre>
     <h3>引数</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容・既定値</th></tr></thead><tbody><tr><td>color</td><td>CSS色string / null</td><td>半透明色を推奨。nullは明示設定を解除し、既定の透明へ戻します。</td></tr></tbody></table></div>
     <h3>戻り値・レスポンス</h3><p>同じRegionGridインスタンス。</p>
-    
+
     <p class="related-links">操作例 <a href="guide-demos.html#demo-colors">予約表を状態ごとに色分けする</a></p>
   </section>
 <section class="api-entry" id="api-save" data-function="save">
     <h2>save()<a class="anchor" href="#api-save" aria-label="この関数へのリンク">#</a></h2>
     <p>データ・結合・選択・表示設定を保存します。</p><pre class="signature"><code>grid.save()</code></pre>
     <h3>引数</h3><p>引数なし。</p>
-    <h3>戻り値・レスポンス</h3><p>独立したJSON互換オブジェクト。readonlyが設定されたセル・行・列も保存します。</p>
-    <p class="api-note">関数・DOM・undefined・非有限数・循環参照などは例外。画像本体・親CSS・render関数・イベントリスナーは含めません。blob URLはページを閉じると無効です。</p>
+    <h3>戻り値・レスポンス</h3><p>独立したJSON互換オブジェクト。readonlyが設定されたセル・行・列、セルラベル、操作の有効状態、選択範囲の表示設定も保存します。</p>
+    <p class="api-note">関数・DOM・undefined・非有限数・循環参照などは例外。画像本体・親CSS・render関数・イベントリスナー・タッチジェスチャーの設定は含めません。blob URLはページを閉じると無効です。</p>
     <p class="related-links">操作例 <a href="guide-demos.html#demo-save-board">取り置きボードを保存・復元する</a></p>
   </section>
 <section class="api-entry" id="api-restore" data-function="restore">
@@ -442,8 +496,8 @@
     <p class="api-note">同じhostに再初期化できます。破棄後の操作は例外になります。</p>
     <p class="related-links">操作例 <a href="guide-demos.html#demo-floor-plan">フロア案内で区画を指定する</a></p>
   </section>
-<section id="properties"><h2>プロパティ</h2><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容</th></tr></thead><tbody><tr><td>rows / cols</td><td>number</td><td>現在の行数 / 列数。</td></tr><tr><td>selected</td><td>{row, col} / null</td><td>選択終点にある表示セル。コピー。結合は左上。</td></tr><tr><td>selectedRange</td><td>{row, col, rows, cols} / null</td><td>選択範囲の正規化した長方形。コピー。</td></tr><tr><td>merges</td><td>Array&lt;{row, col, rows, cols}&gt;</td><td>結合一覧。各要素もコピー。</td></tr><tr><td>border</td><td>object</td><td>明示設定した枠線のコピー。</td></tr><tr><td>loading / error</td><td>boolean / Error・null</td><td>非同期取得中か / 直近の取得エラー。</td></tr><tr><td>element / host</td><td>HTMLDivElement / HTMLElement</td><td>生成したグリッドルート / 指定した親要素。</td></tr></tbody></table></div><p>rowsなど状態の変更には対応する関数を使用してください。selectedRangeやmergesを直接編集してもグリッドには反映されません。</p></section>
-<section id="events"><h2>イベント</h2><p>hostで購読します。すべてバブリングし、detailにgridを含みます。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">detailの値</th><th scope="col">タイミング</th></tr></thead><tbody><tr><td>regiongrid:input</td><td>row, col, value, previous</td><td>セル内プルダウンの選択値変更。changeのactionはinput。</td></tr><tr><td>regiongrid:select</td><td>row, col, value, range</td><td>単一セル・範囲・行・列の選択。</td></tr><tr><td>regiongrid:rangeselect</td><td>range</td><td>範囲・行・列の選択。</td></tr><tr><td>regiongrid:deselect</td><td>grid</td><td>選択解除。</td></tr><tr><td>regiongrid:pinch</td><td>phase, scale, clientX, clientY, cell</td><td>ピンチの開始・移動・終了・中断。phaseはstart / move / end / cancel。</td></tr><tr><td>regiongrid:doubletap</td><td>clientX, clientY, cell</td><td>同じセルを短い間隔で2回タップ。</td></tr><tr><td>regiongrid:longpress</td><td>clientX, clientY, cell</td><td>指を動かさずに約500ms長押し。</td></tr><tr><td>regiongrid:swipe</td><td>direction, deltaX, deltaY, clientX, clientY, cell</td><td>swipeを有効にしたときの1本指のスワイプ。</td></tr><tr><td>regiongrid:change</td><td>actionと操作情報</td><td>set / load / resize / clear / range / batch / merge / unmerge / unmergeAll / swap / readonly / restore。</td></tr><tr><td>regiongrid:loadstart</td><td>requestId</td><td>取得開始。</td></tr><tr><td>regiongrid:load</td><td>requestId, format</td><td>取得成功。</td></tr><tr><td>regiongrid:loaderror</td><td>requestId, error</td><td>取得失敗。</td></tr><tr><td>regiongrid:loadend</td><td>requestId, state</td><td>ready / error / aborted。古い要求の中止も通知するためloadingも確認。</td></tr></tbody></table></div>
+<section id="properties"><h2>プロパティ</h2><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">型</th><th scope="col">内容</th></tr></thead><tbody><tr><td>interactionEnabled</td><td>boolean</td><td>ユーザーによるグリッド操作が有効か。</td></tr><tr><td>selectionStyle</td><td>object</td><td>外周線・非選択セルの色設定のコピー。</td></tr><tr><td>rows / cols</td><td>number</td><td>現在の行数 / 列数。</td></tr><tr><td>selected</td><td>{row, col} / null</td><td>選択終点にある表示セル。コピー。結合は左上。</td></tr><tr><td>selectedRange</td><td>{row, col, rows, cols} / null</td><td>選択範囲の正規化した長方形。コピー。</td></tr><tr><td>merges</td><td>Array&lt;{row, col, rows, cols}&gt;</td><td>結合一覧。各要素もコピー。</td></tr><tr><td>border</td><td>object</td><td>明示設定した枠線のコピー。</td></tr><tr><td>loading / error</td><td>boolean / Error・null</td><td>非同期取得中か / 直近の取得エラー。</td></tr><tr><td>element / host</td><td>HTMLDivElement / HTMLElement</td><td>生成したグリッドルート / 指定した親要素。</td></tr></tbody></table></div><p>rowsなど状態の変更には対応する関数を使用してください。selectedRangeやmergesを直接編集してもグリッドには反映されません。</p></section>
+<section id="events"><h2>イベント</h2><p>hostで購読します。すべてバブリングし、detailにgridを含みます。</p><div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">名前</th><th scope="col">detailの値</th><th scope="col">タイミング</th></tr></thead><tbody><tr><td>regiongrid:input</td><td>row, col, value, previous</td><td>セル内プルダウンの選択値変更。changeのactionはinput。</td></tr><tr><td>regiongrid:select</td><td>row, col, value, range</td><td>単一セル・範囲・行・列の選択。</td></tr><tr><td>regiongrid:rangeselect</td><td>range</td><td>範囲・行・列の選択。</td></tr><tr><td>regiongrid:deselect</td><td>grid</td><td>選択解除。</td></tr><tr><td>regiongrid:pinch</td><td>phase, scale, clientX, clientY, cell</td><td>ピンチの開始・移動・終了・中断。phaseはstart / move / end / cancel。</td></tr><tr><td>regiongrid:doubletap</td><td>clientX, clientY, cell</td><td>同じセルを短い間隔で2回タップ。</td></tr><tr><td>regiongrid:longpress</td><td>clientX, clientY, cell</td><td>指を動かさずに約500ms長押し。</td></tr><tr><td>regiongrid:swipe</td><td>direction, deltaX, deltaY, clientX, clientY, cell</td><td>swipeを有効にしたときの1本指のスワイプ。</td></tr><tr><td>regiongrid:change</td><td>actionと操作情報</td><td>set / input / load / resize / clear / range / batch / merge / unmerge / unmergeAll / swap / readonly / restore。</td></tr><tr><td>regiongrid:loadstart</td><td>requestId</td><td>取得開始。</td></tr><tr><td>regiongrid:load</td><td>requestId, format</td><td>取得成功。</td></tr><tr><td>regiongrid:loaderror</td><td>requestId, error</td><td>取得失敗。</td></tr><tr><td>regiongrid:loadend</td><td>requestId, state</td><td>ready / error / aborted。古い要求の中止も通知するためloadingも確認。</td></tr></tbody></table></div>
 <figure class="code-block"><figcaption>JavaScript</figcaption><pre tabindex="0"><code>grid.host.addEventListener('regiongrid:rangeselect', event =&gt; {
   console.log(event.detail.range);
 });</code></pre></figure>

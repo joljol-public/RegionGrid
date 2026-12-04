@@ -18,7 +18,7 @@ test('RegionGrid real-browser unit and sample integration tests', { timeout: 450
   ].find(candidate => candidate && existsSync(candidate));
   assert.ok(browser, 'Chrome/Edge was not found. Set REGIONGRID_BROWSER to its executable path.');
   const profile = mkdtempSync(path.join(tmpdir(), 'regiongrid-test-'));
-  let child, socket;
+  let child, socket, closeBrowser;
   try {
     const endpoint = await new Promise((resolve, reject) => {
       child = spawn(browser, [
@@ -53,6 +53,7 @@ test('RegionGrid real-browser unit and sample integration tests', { timeout: 450
       const id = ++nextId; pending.set(id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
+    closeBrowser = () => command('Browser.close');
     const { targetId } = await command('Target.createTarget', { url: pathToFileURL(path.join(__dirname, 'browser.test.html')).href });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     const deadline = Date.now() + 35000;
@@ -69,8 +70,13 @@ test('RegionGrid real-browser unit and sample integration tests', { timeout: 450
     assert.ok(report, 'Missing browser report.');
     console.log(report.text);
     assert.equal(report.status, 'passed', report.text);
-    await command('Browser.close');
   } finally {
+    if (closeBrowser && socket?.readyState === WebSocket.OPEN) {
+      let timer;
+      try { await Promise.race([closeBrowser(), new Promise(resolve => { timer = setTimeout(resolve, 1500); })]); }
+      catch (_) { /* The browser may already have exited. */ }
+      finally { clearTimeout(timer); }
+    }
     socket?.close();
     if (child && child.exitCode === null) {
       await new Promise(resolve => {

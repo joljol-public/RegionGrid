@@ -6,7 +6,8 @@
 <body><a class="skip-link" href="#content">本文へ移動</a>
 <header class="header"><a class="brand" href="index.html"><span aria-hidden="true">▦</span> RegionGrid</a>
 <div class="page-links"><a href="guide.html">関数ガイド</a><a href="guide-demos.html" aria-current="page">操作デモ</a></div></header>
-<div class="layout"><aside><nav aria-label="目次"><a href="#demo-inventory">在庫数を確認して更新する</a>
+<div class="layout"><aside><nav aria-label="目次"><a href="#demo-region-controls">領域の操作・座標・表示を調整する</a>
+<a href="#demo-inventory">在庫数を確認して更新する</a>
 <a href="#demo-schedule">作業予定を選択・結合する</a>
 <a href="#demo-order-status">発送の進捗を入力する</a>
 <a href="#demo-import-orders">出荷データを取り込んで差分を反映する</a>
@@ -17,7 +18,27 @@
 <a href="#demo-save-board">取り置きボードを保存・復元する</a>
 <a href="#demo-touch-map">タッチで倉庫の棚を点検する</a></nav></aside>
 <main id="content"><div class="hero"><h1>操作デモ</h1><p>「デモを実行」でプレビューを開き、表やボタンを操作して結果を確認できます。「コードと実行結果」では処理を書き換えて再実行できます。</p></div>
-<article><details class="demo-details"><summary>コード欄の使い方</summary><p>grid、RegionGrid、hostと、プレビュー用のdemo.button()・demo.show()を使用できます。return、console.log()、awaitに対応しています。編集中はCtrl＋EnterまたはCommand＋Enterで再実行できます。各実行は独立しています。</p></details><section class="demo-entry" id="demo-inventory">
+<article><details class="demo-details"><summary>コード欄の使い方</summary><p>grid、RegionGrid、hostと、プレビュー用のdemo.button()・demo.show()を使用できます。return、console.log()、awaitに対応しています。編集中はCtrl＋EnterまたはCommand＋Enterで再実行できます。各実行は独立しています。</p></details><section class="demo-entry" id="demo-region-controls">
+    <h2>領域の操作・座標・表示を調整する</h2>
+    <p>セルを選んで座標を確認し、操作の切り替えや外周線・ラベルを試してください。</p>
+    <div class="demo-actions"><button class="run-demo" type="button" data-demo="region-controls">デモを実行</button>
+    <button class="reset-demo" type="button">初期状態に戻す</button><span class="demo-status" role="status"></span></div>
+    <div class="demo-host" aria-label="領域の操作・座標・表示を調整するのプレビュー"></div>
+    <details class="demo-details"><summary>コードと実行結果</summary>
+    <label class="editor-label" for="editor-region-controls">コードを編集して再実行</label>
+    <textarea id="editor-region-controls" class="demo-editor" spellcheck="false" autocapitalize="off" autocomplete="off">grid.setOptions({ height: 200, gap: 4, label: '領域選択のサンプル' });
+grid.setCellLabel(0, 0, '受付').setCellLabel(0, 1, '待合室');
+grid.setSelectionStyle({ outlineColor: '#e35d35', outlineWidth: 3, dimColor: 'rgba(0,0,0,.2)' });
+const show = () =&gt; demo.show(JSON.stringify({ px: grid.getSelectedRect(), ratio: grid.getSelectedRect({ unit: 'ratio' }), label: grid.getCellLabel(0, 0) }));
+host.addEventListener('regiongrid:select', show);
+demo.button('操作を切り替え', () =&gt; { grid.setInteractionEnabled(!grid.interactionEnabled); demo.show(`操作 ${grid.interactionEnabled ? '有効' : '無効'}`); });
+demo.button('高さを変更', () =&gt; { grid.setOptions({ height: 260 }); show(); });
+demo.button('座標を確認', show);
+grid.selectRange(0, 0, 1, 1);</textarea>
+    <pre class="demo-result" tabindex="0">実行すると戻り値と現在の状態を表示します。</pre></details>
+    <p class="related-links">使用する関数 <a href="guide.html#api-setInteractionEnabled"><code>setInteractionEnabled()</code></a> <a href="guide.html#api-getSelectedRect"><code>getSelectedRect()</code></a> <a href="guide.html#api-setOptions"><code>setOptions()</code></a> <a href="guide.html#api-setSelectionStyle"><code>setSelectionStyle()</code></a> <a href="guide.html#api-setCellLabel"><code>setCellLabel()</code></a> <a href="guide.html#api-getCellLabel"><code>getCellLabel()</code></a></p>
+  </section>
+<section class="demo-entry" id="demo-inventory">
     <h2>在庫数を確認して更新する</h2>
     <p>数量セルを選び、入庫を記録してください。更新前の値から新しい数量を計算し、表示と照合できます。</p>
     <div class="demo-actions"><button class="run-demo" type="button" data-demo="inventory">デモを実行</button>

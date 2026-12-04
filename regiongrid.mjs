@@ -1,4 +1,5 @@
 /* RegionGrid v1.0.0 — See LICENSE. */
+/* Generated from src/regiongrid.js. Run npm run build. */
   'use strict';
 
   const instances = new WeakMap();
@@ -266,6 +267,8 @@
      * 引数 options.gap (number / string): 隙間。既定0px。数値はpx。
      * 引数 options.border (object): color・width・style・radius。詳細はsetBorder。
      * 引数 options.backgroundColor (string / null): 全セルの背景色。既定null。
+     * 引数 options.interactionEnabled (boolean): 操作を受け取るか。既定true。
+     * 引数 options.selectionStyle (object): outlineColor・outlineWidth・dimColor。詳細はsetSelectionStyle。
      * 引数 options.selectionColor / label (string): 選択の重ね色（既定は透明）/ 領域名（既定2D data grid）。
      * 引数 options.render (function): render(value, {row, col, cell, grid})。DOM・文字列を返すか、cellを編集してundefinedを返す。
      * 戻り値: 新しいRegionGridインスタンス。
@@ -322,7 +325,11 @@
         }
       }
       this._backgrounds = { color: null, rows: {}, columns: {}, cells: {} };
-      this._data = shape ? options.data.map(row => row.slice()) : this._empty(this._rows, this._cols);
+      this._cellLabels = {};
+      this._interactionEnabled = true;
+      if (options.interactionEnabled !== undefined && typeof options.interactionEnabled !== 'boolean') throw new TypeError('interactionEnabled must be a boolean.');
+      this._selectionStyle = { outlineColor: null, outlineWidth: '0px', dimColor: null };
+      this._data = shape ? options.data.map(row => row.map(value => this._prepareValue(value))) : this._empty(this._rows, this._cols);
       this.element = this._document.createElement('div');
       this.element.className = 'regiongrid';
       this.element.setAttribute('role', 'group');
@@ -333,8 +340,10 @@
       this.setBorder(options.border ?? {});
       this.setSelectionColor(options.selectionColor ?? null);
       this.setBackgroundColor(options.backgroundColor ?? null);
+      this.setSelectionStyle(options.selectionStyle ?? {});
       // ドラッグ直後のclickを抑止し、通常クリックまたはShift選択へ振り分ける。
       this._onClick = event => {
+        if (!this._interactionEnabled) return;
         if (this._skipTouchClick && (event.pointerType === 'touch' || (!event.pointerType && event.detail > 0))) return;
         if (this._skipClick) { this._skipClick = false; return; }
         if (event.target.closest?.(interactiveContent)) return;
@@ -342,11 +351,12 @@
         if (cell) this._choose(Number(cell.dataset.row), Number(cell.dataset.col), event.shiftKey);
       };
       // 登録・解除で同じ参照を使うキーボードイベントハンドラー。
-      this._onKey = event => this._keyboard(event);
+      this._onKey = event => { if (this._interactionEnabled) this._keyboard(event); };
       // 登録・解除で同じ参照を使うポインター開始ハンドラー。
       this._onPointerDown = event => this._pointerDown(event);
       // ネイティブselectの選択変更を、元の型を保ってセルデータへ反映する。
       this._onChange = event => {
+        if (!this._interactionEnabled) return;
         const cell = this._eventCell(event);
         if (cell && event.target.matches('.regiongrid__select')) {
           const row = Number(cell.dataset.row), col = Number(cell.dataset.col);
@@ -360,9 +370,21 @@
       this.element.addEventListener('keydown', this._onKey);
       this.element.addEventListener('pointerdown', this._onPointerDown);
       this.element.addEventListener('change', this._onChange);
-      this._build();
-      host.append(this.element);
-      instances.set(host, this);
+      try {
+        this._build();
+        host.append(this.element);
+        this.setInteractionEnabled(options.interactionEnabled ?? true);
+        this._selectionObserver = new this._document.defaultView.ResizeObserver(() => {
+          if (!this._destroyed) this._syncSelectionDecoration();
+        });
+        this._selectionObserver.observe(this.element);
+        instances.set(host, this);
+      } catch (error) {
+        this._selectionObserver?.disconnect();
+        this.element.remove();
+        this._setOverlay(false);
+        throw error;
+      }
     }
 
     /** @regiongrid-doc
@@ -763,6 +785,7 @@
      * 戻り値: undefined。入力要素からの開始は無視。
      */
     _pointerDown(event) {
+      if (!this._interactionEnabled) return;
       if (event.button !== 0) return;
       const cell = this._eventCell(event);
       const touchGestures = event.pointerType === 'touch' && this._touchGestures;
@@ -828,7 +851,7 @@
         this._positionOwned = false;
       }
       this._overlay = enabled;
-      Object.assign(this.element.style, { position: enabled ? 'absolute' : '', inset: enabled ? '0' : '', width: enabled ? '100%' : '', zIndex: enabled ? '1' : '' });
+      Object.assign(this.element.style, { position: enabled ? 'absolute' : 'relative', inset: enabled ? '0' : '', width: enabled ? '100%' : '', zIndex: enabled ? '1' : '' });
     }
 
     /** @regiongrid-doc
@@ -887,6 +910,7 @@
      * 戻り値: undefined。カスタム描画・画像・DOM・テキストを処理。
      */
     _paint(cell, row, col) {
+      this._applyCellLabel(cell, row, col);
       const value = this._data[row][col];
       cell.style.backgroundColor = this.getCellBackground(row, col) ?? '';
       cell.replaceChildren();
@@ -983,10 +1007,187 @@
         const selected = Boolean(selectable && this._range && row >= this._range.row && row < this._range.row + this._range.rows && col >= this._range.col && col < this._range.col + this._range.cols);
         this._syncReadonlyCell(cell, readonly);
         cell.setAttribute('aria-pressed', String(selected));
-        const tabStop = selectable && (needsTabStop || (this._selected?.row === row && this._selected?.col === col));
+        const tabStop = this._interactionEnabled && selectable && (needsTabStop || (this._selected?.row === row && this._selected?.col === col));
         cell.tabIndex = tabStop ? 0 : -1;
         if (tabStop) needsTabStop = false;
       }));
+      this._syncSelectionDecoration();
+    }
+
+    /** @regiongrid-doc
+     * ユーザーによるグリッド操作が有効かを返します。
+     * 引数なし。
+     */
+    get interactionEnabled() { return this._interactionEnabled; }
+
+    /** @regiongrid-doc
+     * 選択表示設定のコピーを返します。
+     * 引数なし。
+     */
+    get selectionStyle() { return { ...this._selectionStyle }; }
+
+    /** @regiongrid-doc
+     * マウス・タッチ・キーボード操作を切り替えます。
+     * 引数 enabled (boolean): falseでグリッド全体を操作対象から外し、重ね表示の背面にあるリンクやボタンを操作可能にします。
+     * 戻り値: 同じRegionGridインスタンス。
+     * 選択状態とタッチ設定は保持します。無効中もselectなどのAPI操作は可能です。interactionEnabledで現在値を取得します。
+     */
+    setInteractionEnabled(enabled = true) {
+      this._assertAlive();
+      if (typeof enabled !== 'boolean') throw new TypeError('enabled must be a boolean.');
+      if (enabled === this._interactionEnabled) return this;
+      this._interactionEnabled = enabled;
+      this._stopDrag?.();
+      this._skipClick = this._skipTouchClick = false;
+      if (this._touchOptions) this.setTouchGestures(true, this._touchOptions);
+      this.element.inert = !enabled;
+      this.element.style.pointerEvents = enabled ? '' : 'none';
+      if (enabled) this.element.removeAttribute('aria-disabled');
+      else {
+        this.element.setAttribute('aria-disabled', 'true');
+        if (this.element.contains(this._document.activeElement)) this._document.activeElement.blur();
+      }
+      this._syncSelection();
+      return this;
+    }
+
+    /** @regiongrid-doc
+     * 高さ・隙間・領域名を後から変更します。
+     * 引数 options.height / cellHeight (number / string): 全体の高さ / auto時の行の最小高さ。cellHeightはnullで既定値へ戻します。
+     * 引数 options.gap (number / string): セル間の隙間。数値はpx。
+     * 引数 options.label (string): 支援技術向けの領域名。
+     * 戻り値: 同じRegionGridインスタンス。
+     * 不正・未知の設定は反映前に例外。データ・結合・選択を保持して再描画します。行列数はresize、枠線などは専用メソッドで変更します。重ね表示の高さは親要素の高さが優先です。
+     */
+    setOptions(options = {}) {
+      this._assertAlive();
+      if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be an object.');
+      const next = { height: this._height, cellHeight: this._cellHeight, gap: this._gap, label: this.element.getAttribute('aria-label') };
+      const css = this._document.defaultView.CSS;
+      for (const [key, value] of Object.entries(options)) {
+        if (key === 'height') next.height = cssLength(value, key, true, css);
+        else if (key === 'cellHeight') next.cellHeight = value === null ? null : cssLength(value, key, false, css);
+        else if (key === 'gap') {
+          const gap = typeof value === 'number' ? `${value}px` : value;
+          if (typeof gap !== 'string' || !css.supports('gap', gap)) throw new TypeError('gap must be a valid CSS gap.');
+          next.gap = gap;
+        } else if (key === 'label' && typeof value === 'string') next.label = value;
+        else throw new TypeError(`Unsupported or invalid option: ${key}`);
+      }
+      this._height = next.height; this._cellHeight = next.cellHeight; this._gap = next.gap;
+      this.element.setAttribute('aria-label', next.label);
+      this._build();
+      return this;
+    }
+
+    /** @regiongrid-doc
+     * 選択された表示セルを囲む長方形を取得します。
+     * 引数 options.unit (px / ratio): pxは表示上のCSSピクセル。ratioは親要素の表示幅・高さに対する割合。
+     * 戻り値: {left, top, width, height}またはnull。親要素のborder-box左上が原点です。
+     * 未選択ならnull。ratioで親の大きさが0ならnull。結合・隙間・スクロールを反映し、readonlyのセルは除外します。はみ出し・スクロールにより割合が0〜1の外になる場合があります。画像の自然ピクセルではありません。
+     */
+    getSelectedRect({ unit = 'px' } = {}) {
+      this._assertAlive();
+      if (!['px', 'ratio'].includes(unit)) throw new TypeError('unit must be px or ratio.');
+      if (!this._range) return null;
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      for (const cells of this._cells) for (const cell of cells) {
+        if (cell.hidden || cell.getAttribute('aria-pressed') !== 'true') continue;
+        const rect = cell.getBoundingClientRect();
+        left = Math.min(left, rect.left); top = Math.min(top, rect.top);
+        right = Math.max(right, rect.right); bottom = Math.max(bottom, rect.bottom);
+      }
+      if (left === Infinity) return null;
+      const host = this.host.getBoundingClientRect();
+      if (unit === 'ratio' && (!host.width || !host.height)) return null;
+      return { left: (left - host.left) / (unit === 'ratio' ? host.width : 1), top: (top - host.top) / (unit === 'ratio' ? host.height : 1),
+        width: (right - left) / (unit === 'ratio' ? host.width : 1), height: (bottom - top) / (unit === 'ratio' ? host.height : 1) };
+    }
+
+    /** @regiongrid-doc
+     * 選択範囲の外周線と非選択セルの暗転色を設定します。
+     * 引数 options.outlineColor / dimColor (CSS色string / null): 外周線の色 / 非選択セルに重ねる色。nullで透明へ戻す。
+     * 引数 options.outlineWidth (number / string): 外周線の幅。数値はpx。0で非表示。
+     * 戻り値: 同じRegionGridインスタンス。
+     * 部分更新です。初期状態は外周線・暗転とも透明。selectionStyleは設定のコピーを返します。外周線は選択セル全体を囲み、親サイズ変更にも追従します。
+     */
+    setSelectionStyle(options = {}) {
+      this._assertAlive();
+      if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('selectionStyle must be an object.');
+      const next = { ...this._selectionStyle }, css = this._document.defaultView.CSS;
+      for (const [key, value] of Object.entries(options)) {
+        if (key === 'outlineColor' || key === 'dimColor') {
+          if (value !== null && (typeof value !== 'string' || !css.supports('color', value))) throw new TypeError(`Invalid ${key}.`);
+          next[key] = value;
+        } else if (key === 'outlineWidth') {
+          const width = typeof value === 'number' && value >= 0 ? `${value}px` : value;
+          if (typeof width !== 'string' || !css.supports('border-top-width', width)) throw new TypeError('Invalid outlineWidth.');
+          next.outlineWidth = width;
+        } else throw new TypeError(`Unknown selection style: ${key}`);
+      }
+      this._selectionStyle = next;
+      this.element.style.setProperty('--regiongrid-selection-outline-color', next.outlineColor ?? 'transparent');
+      this.element.style.setProperty('--regiongrid-selection-outline-width', next.outlineWidth);
+      this.element.style.setProperty('--regiongrid-selection-dim-color', next.dimColor ?? 'transparent');
+      if (this._cells) this._syncSelectionDecoration();
+      return this;
+    }
+
+    /** @regiongrid-doc
+     * 選択セルの表示領域から外周線の位置を更新します。
+     * 引数: なし。
+     * 戻り値: undefined。装飾はセルDOMを増やさずCSSで描画。
+     */
+    _syncSelectionDecoration() {
+      this.element.dataset.hasSelection = String(Boolean(this._range));
+      if (!this._range || !this._selectionStyle.outlineColor) return;
+      const rect = this.getSelectedRect();
+      const host = this.host.getBoundingClientRect(), root = this.element.getBoundingClientRect();
+      this.element.dataset.hasSelection = String(Boolean(rect));
+      if (!rect || !root.width || !root.height) return;
+      for (const [key, value] of Object.entries({ left: rect.left + host.left - root.left, top: rect.top + host.top - root.top, width: rect.width, height: rect.height })) {
+        this.element.style.setProperty(`--regiongrid-selection-${key}`, `${value / (key === 'left' || key === 'width' ? root.width : root.height) * 100}%`);
+      }
+    }
+
+    /** @regiongrid-doc
+     * セルの説明をツールチップと読み上げ用ラベルに設定します。
+     * 引数 row / col (整数): 0始まりの元のセル座標。
+     * 引数 label (string / null): テキスト。nullで座標の既定ラベルへ戻します。
+     * 戻り値: 同じRegionGridインスタンス。
+     * 結合セルでは左上のラベルを表示します。隠れた座標のラベルも保持し、結合解除で再表示します。save / restoreに対応します。
+     */
+    setCellLabel(row, col, label = null) {
+      this._check(row, col);
+      if (label !== null && typeof label !== 'string') throw new TypeError('label must be a string or null.');
+      if (label === null) delete this._cellLabels[`${row},${col}`];
+      else this._cellLabels[`${row},${col}`] = label;
+      this._applyCellLabel(this._cells[row][col], row, col);
+      return this;
+    }
+
+    /** @regiongrid-doc
+     * セルに明示設定した説明を取得します。
+     * 引数 row / col (整数): 0始まりの元のセル座標。
+     * 戻り値: stringまたはnull（未設定）。
+     */
+    getCellLabel(row, col) {
+      this._check(row, col);
+      return this._cellLabels[`${row},${col}`] ?? null;
+    }
+
+    /** @regiongrid-doc
+     * セルの説明をtitleとaria-labelへ反映します。
+     * 引数: cell: セル要素、row / col: 元の座標。
+     * 戻り値: undefined。未設定の場合は座標ラベルを使用。
+     */
+    _applyCellLabel(cell, row, col) {
+      const label = this._cellLabels[`${row},${col}`];
+      const merge = this._mergeAt(row, col);
+      cell.setAttribute('aria-label', label ?? (merge && merge.row === row && merge.col === col
+        ? `Cells [${row}, ${col}] to [${row + merge.rows - 1}, ${col + merge.cols - 1}]` : `Cell [${row}, ${col}]`));
+      if (label === undefined) cell.removeAttribute('title');
+      else cell.setAttribute('title', label);
     }
 
     /** @regiongrid-doc
@@ -1064,12 +1265,26 @@
      */
     set(row, col, value) {
       this._check(row, col);
-      if (value?.type === 'select') value = RegionGrid.dropdown(value.options, value);
+      value = this._prepareValue(value);
       const previous = this._data[row][col];
       this._data[row][col] = value;
       this._repaintAt(row, col);
       this._emit('change', { row, col, value, previous, action: 'set' });
       return this;
+    }
+
+    /** @regiongrid-doc
+     * 標準セル記述子を状態変更前に検証し、プルダウンを正規化します。
+     * 引数: value: セルに配置する値。
+     * 戻り値: 検証済みの値。不正なプルダウン・画像スライスは反映前に例外。
+     */
+    _prepareValue(value) {
+      if (value?.type === 'select') return RegionGrid.dropdown(value.options, value);
+      if (!this._renderer && value?.type === 'image-slice' && typeof value.src === 'string') {
+        dimension(value.rows, 'slice rows'); dimension(value.cols, 'slice cols');
+        if (!Number.isInteger(value.row) || !Number.isInteger(value.col) || value.row < 0 || value.col < 0 || value.row >= value.rows || value.col >= value.cols) throw new RangeError('Invalid image slice coordinates.');
+      }
+      return value;
     }
 
     /** @regiongrid-doc
@@ -1402,13 +1617,13 @@
 
     /** @regiongrid-doc
      * データ・結合・選択・表示設定を保存します。
-     * 戻り値: 独立したJSON互換オブジェクト。readonlyが設定されたセル・行・列も保存します。
-     * 関数・DOM・undefined・非有限数・循環参照などは例外。画像本体・親CSS・render関数・イベントリスナーは含めません。blob URLはページを閉じると無効です。
+     * 戻り値: 独立したJSON互換オブジェクト。readonlyが設定されたセル・行・列、セルラベル、操作の有効状態、選択範囲の表示設定も保存します。
+     * 関数・DOM・undefined・非有限数・循環参照などは例外。画像本体・親CSS・render関数・イベントリスナー・タッチジェスチャーの設定は含めません。blob URLはページを閉じると無効です。
      */
     save() {
       this._assertAlive();
       return jsonCopy({
-        version: 1, data: this.toArray(), merges: this.merges, backgrounds: this._backgrounds,
+        version: 1, data: this.toArray(), merges: this.merges, backgrounds: this._backgrounds, cellLabels: this._cellLabels,
         ...(this._readonlyCells.size && { readonlyCells: Array.from(this._readonlyCells, key => {
           const [row, col] = key.split(',').map(Number);
           return { row, col };
@@ -1417,7 +1632,7 @@
         ...(this._readonlyColumns.size && { readonlyColumns: [...this._readonlyColumns] }),
         options: { overlay: this._overlay, height: this._height, cellHeight: this._cellHeight, gap: this._gap, border: this.border,
           selectionColor: this.element.style.getPropertyValue('--regiongrid-selection-color') || null,
-          label: this.element.getAttribute('aria-label') },
+          label: this.element.getAttribute('aria-label'), interactionEnabled: this.interactionEnabled, selectionStyle: this.selectionStyle },
         selection: this._selected ? { anchor: { ...this._anchor }, focus: { ...this._rangeEnd } } : null
       });
     }
@@ -1439,6 +1654,14 @@
         readonlyRows: state.readonlyRows, readonlyColumns: state.readonlyColumns
       });
       try {
+        if (state.cellLabels !== undefined) {
+          if (!state.cellLabels || typeof state.cellLabels !== 'object' || Array.isArray(state.cellLabels)) throw new TypeError('Invalid cellLabels.');
+          for (const [key, label] of Object.entries(state.cellLabels)) {
+            if (!/^(0|[1-9]\d*),(0|[1-9]\d*)$/.test(key)) throw new TypeError('Invalid cell label coordinate.');
+            const [row, col] = key.split(',').map(Number);
+            staging.setCellLabel(row, col, label);
+          }
+        }
         if (state.backgrounds !== undefined) {
           const backgrounds = state.backgrounds;
           if (!backgrounds || typeof backgrounds !== 'object' || Array.isArray(backgrounds)) throw new TypeError('Invalid backgrounds.');
@@ -1472,10 +1695,13 @@
         this._readonlyColumns = new Set(staging._readonlyColumns);
         this._syncReadonlyMerges();
         this._backgrounds = jsonCopy(staging._backgrounds);
+        this._cellLabels = { ...staging._cellLabels };
         this._height = staging._height; this._cellHeight = staging._cellHeight; this._gap = staging._gap;
         this._overlay = staging._overlay;
         this.setBorder({ color: null, width: null, style: null, radius: null, ...staging.border });
         this.setSelectionColor(state.options.selectionColor ?? null);
+        this.setSelectionStyle(staging.selectionStyle);
+        this.setInteractionEnabled(staging.interactionEnabled);
         this.element.setAttribute('aria-label', staging.element.getAttribute('aria-label'));
         this._selected = staging.selected; this._anchor = staging._anchor ? { ...staging._anchor } : null;
         this._rangeEnd = staging._rangeEnd ? { ...staging._rangeEnd } : null;
@@ -1516,9 +1742,10 @@
     fromArray(data) {
       this._assertAlive();
       const shape = matrixShape(data);
+      const prepared = data.map(row => row.map(value => this._prepareValue(value)));
       this._rows = shape.rows;
       this._cols = shape.cols;
-      this._data = data.map(row => row.slice());
+      this._data = prepared;
       this._merges = [];
       this._keepSelection();
       this._build();
@@ -1534,12 +1761,13 @@
     setMany(changes) {
       this._assertAlive();
       if (!Array.isArray(changes)) throw new TypeError('changes must be an array of { row, col, value }.');
-      for (const change of changes) {
+      const prepared = Array.from(changes, change => {
         if (!change || typeof change !== 'object') throw new TypeError('Invalid cell change.');
         this._check(change.row, change.col);
-      }
+        return { row: change.row, col: change.col, value: this._prepareValue(change.value) };
+      });
       const applied = [];
-      for (const { row, col, value } of changes) {
+      for (const { row, col, value } of prepared) {
         const previous = this._data[row][col];
         this._data[row][col] = value;
         this._repaintAt(row, col);
@@ -1560,11 +1788,12 @@
     setRange(data, { row = 0, col = 0, resize = false } = {}) {
       this._assertAlive();
       const shape = matrixShape(data);
+      if (typeof resize !== 'boolean') throw new TypeError('resize must be a boolean.');
       if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0) throw new RangeError('Range offsets must be non-negative integers.');
       const rows = Math.max(this.rows, row + shape.rows), cols = Math.max(this.cols, col + shape.cols);
       if (!resize && (rows !== this.rows || cols !== this.cols)) throw new RangeError('The range exceeds grid bounds. Use resize: true to expand.');
       // Snapshot first: caller may have passed rows shared with the stored data.
-      const incoming = data.map(values => values.slice());
+      const incoming = data.map(values => values.map(value => this._prepareValue(value)));
       const next = this._empty(rows, cols);
       for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) next[r][c] = this._data[r][c];
       for (let r = 0; r < shape.rows; r++) for (let c = 0; c < shape.cols; c++) next[row + r][col + c] = incoming[r][c];
@@ -1726,6 +1955,10 @@
      * 戻り値: undefined。範囲外の結合・選択は除去。
      */
     _keepSelection() {
+      for (const key of Object.keys(this._cellLabels)) {
+        const [row, col] = key.split(',').map(Number);
+        if (row >= this.rows || col >= this.cols) delete this._cellLabels[key];
+      }
       for (const scope of ['rows', 'columns', 'cells']) for (const key of Object.keys(this._backgrounds[scope])) {
         const [row, col] = scope === 'cells' ? key.split(',').map(Number) : scope === 'rows' ? [Number(key), 0] : [0, Number(key)];
         if (row >= this.rows || col >= this.cols) delete this._backgrounds[scope][key];
@@ -1776,11 +2009,12 @@
     setTouchGestures(enabled = true, { swipe = false } = {}) {
       this._assertAlive();
       if (typeof enabled !== 'boolean' || typeof swipe !== 'boolean') throw new TypeError('enabled and swipe must be booleans.');
-      if (!enabled || this._touchGestures?.swipe !== swipe) {
+      this._touchOptions = enabled ? { swipe } : null;
+      if (!enabled || !this._interactionEnabled || this._touchGestures?.swipe !== swipe) {
         const canceled = this._touchGestures?.stop();
         if (this._touchGestures) this._stopDrag?.();
-        this._touchGestures = enabled ? bindTouchGestures(this, swipe) : null;
-        this.element.classList.toggle('regiongrid--touch-gestures', enabled);
+        this._touchGestures = enabled && this._interactionEnabled ? bindTouchGestures(this, swipe) : null;
+        this.element.classList.toggle('regiongrid--touch-gestures', enabled && this._interactionEnabled);
         if (canceled) this._emit('pinch', canceled);
       }
       return this;
@@ -1795,6 +2029,7 @@
       if (this._destroyed) return;
       this._loadController?.abort();
       this._loading = false;
+      this._selectionObserver?.disconnect();
       this.element.removeEventListener('click', this._onClick);
       this.element.removeEventListener('keydown', this._onKey);
       this.element.removeEventListener('pointerdown', this._onPointerDown);
@@ -1814,6 +2049,7 @@
       this._readonlyColumns.clear();
       this._readonlyMerges.clear();
       this._merges = [];
+      this._cellLabels = {};
     }
   }
 

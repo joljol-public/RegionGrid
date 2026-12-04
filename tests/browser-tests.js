@@ -44,6 +44,108 @@
     const htmlGrid = new RegionGrid(host); assert(htmlGrid.element.getBoundingClientRect().height === 180); htmlGrid.destroy();
     throws(() => new RegionGrid(host, { overlay: 'auto' }));
   });
+  await test('interaction can be suspended without losing selection or touch configuration', () => {
+    const host = document.createElement('section'); host.style.cssText = 'width:300px;height:120px';
+    const button = document.createElement('button'); button.textContent = 'Underlying action'; host.append(button);
+    document.getElementById('fixtures').append(host);
+    const grid = new RegionGrid(host, { rows: 2, cols: 3 });
+    grid.setTouchGestures(true, { swipe: true }).select(0, 0, { focus: true });
+    const before = button.getBoundingClientRect();
+    const x = before.left + before.width / 2, y = before.top + before.height / 2;
+    assert(document.elementFromPoint(x, y) !== button);
+    grid.setInteractionEnabled(false);
+    assert(!grid.interactionEnabled && grid.element.inert && document.elementFromPoint(x, y) === button);
+    grid.cell(1, 2).click();
+    grid.cell(0, 0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    assert(grid.selected.row === 0 && grid.selected.col === 0 && !grid.element.querySelector('[tabindex="0"]'));
+    let clicked = false; button.addEventListener('click', () => { clicked = true; }); button.click(); assert(clicked);
+    grid.select(1, 1); assert(grid.selected.row === 1);
+    grid.setInteractionEnabled(true);
+    assert(grid.interactionEnabled && !grid.element.inert && grid.element.classList.contains('regiongrid--touch-gestures'));
+    grid.cell(0, 2).click(); assert(grid.selected.col === 2);
+    throws(() => grid.setInteractionEnabled('false'));
+    grid.destroy(); throws(() => grid.setInteractionEnabled());
+  });
+  await test('selected rectangles use host coordinates and ratios across merges, resize and scrolling', async () => {
+    const host = document.createElement('section'); host.style.cssText = 'width:400px;height:200px';
+    host.append(document.createElement('p')); document.getElementById('fixtures').append(host);
+    const grid = new RegionGrid(host, { rows: 2, cols: 4 });
+    assert(grid.getSelectedRect() === null);
+    grid.selectRange(0, 1, 1, 2);
+    const near = (a, b) => Math.abs(a - b) < .1;
+    let rect = grid.getSelectedRect(), ratio = grid.getSelectedRect({ unit: 'ratio' });
+    assert(near(rect.left, 100) && near(rect.top, 0) && near(rect.width, 200) && near(rect.height, 200));
+    assert(near(ratio.left, .25) && near(ratio.width, .5) && near(ratio.height, 1));
+    grid.merge(0, 0, 1, 2).select(0, 1);
+    rect = grid.getSelectedRect(); assert(near(rect.left, 0) && near(rect.width, 200) && near(rect.height, 100));
+    host.style.width = '800px'; rect = grid.getSelectedRect(); assert(near(rect.width, 400));
+    const scroll = window.scrollY; window.scrollBy(0, 40);
+    assert(near(grid.getSelectedRect().left, rect.left) && near(grid.getSelectedRect().top, rect.top)); window.scrollTo(0, scroll);
+    grid.setSelectionStyle({ outlineColor: 'red', outlineWidth: 3, dimColor: 'rgba(0,0,0,.3)' });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const style = getComputedStyle(grid.element, '::before');
+    assert(near(parseFloat(style.width), 400) && style.borderTopWidth === '3px' && style.pointerEvents === 'none');
+    assert(getComputedStyle(grid.cell(1, 3), '::after').backgroundColor === 'rgba(0, 0, 0, 0.3)');
+    grid.setOptions({ gap: 10 }); host.style.width = '400px';
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert(near(parseFloat(getComputedStyle(grid.element, '::before').width), 195));
+    host.style.width = '800px';
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert(near(parseFloat(getComputedStyle(grid.element, '::before').width), 395));
+    const saved = JSON.stringify(grid.selectionStyle); throws(() => grid.setSelectionStyle({ outlineColor: 'blue', outlineWidth: -1 }));
+    assert(JSON.stringify(grid.selectionStyle) === saved);
+    throws(() => grid.getSelectedRect({ unit: 'unknown' }));
+    host.style.display = 'none'; assert(grid.getSelectedRect({ unit: 'ratio' }) === null); host.style.display = '';
+    grid.deselect(); assert(grid.element.dataset.hasSelection === 'false'); grid.destroy();
+  });
+  await test('layout updates and cell labels preserve data, merges and snapshots with legacy defaults', () => {
+    const grid = create({ data: [[1, 2], [3, 4]], height: 160 });
+    grid.setCellLabel(0, 0, '受付 <script>').setCellLabel(0, 1, '待合室').merge(0, 0, 1, 2).select(0, 0);
+    grid.setOptions({ height: 'auto', cellHeight: 40, gap: 6, label: 'フロア' });
+    assert(grid.get(1, 1) === 4 && grid.merges.length === 1 && grid.selected.col === 0 && grid.element.style.gap === '6px');
+    assert(grid.cell(0, 0).title === '受付 <script>' && grid.cell(0, 0).getAttribute('aria-label') === '受付 <script>');
+    assert(grid.element.getAttribute('aria-label') === 'フロア' && grid.getCellLabel(1, 1) === null);
+    const state = JSON.stringify(grid.save());
+    throws(() => grid.setOptions({ height: 300, gap: -2 }));
+    throws(() => grid.setOptions({ height: 300, unknown: true }));
+    assert(JSON.stringify(grid.save()) === state);
+    grid.setSelectionStyle({ outlineColor: 'orange', outlineWidth: 2, dimColor: 'rgba(0,0,0,.2)' }).setInteractionEnabled(false);
+    const saved = grid.save();
+    const restored = create({ rows: 1, cols: 1 }); restored.restore(saved);
+    assert(!restored.interactionEnabled && restored.element.inert && restored.selectionStyle.outlineWidth === '2px');
+    assert(restored.getCellLabel(0, 1) === '待合室' && restored.selectedRange.cols === 2);
+    restored.unmergeAll(); assert(restored.cell(0, 1).title === '待合室');
+    restored.setCellLabel(0, 1, null); assert(!restored.cell(0, 1).hasAttribute('title'));
+    restored.resize(1, 1).resize(2, 2); assert(restored.getCellLabel(0, 1) === null);
+    const legacy = JSON.parse(state); delete legacy.cellLabels; delete legacy.options.selectionStyle; delete legacy.options.interactionEnabled;
+    restored.restore(legacy); assert(restored.interactionEnabled && restored.selectionStyle.outlineWidth === '0px' && restored.getCellLabel(0, 0) === null);
+    const unchanged = JSON.stringify(restored.save()); const invalid = JSON.parse(state); invalid.cellLabels = { '99,0': 'bad' };
+    throws(() => restored.restore(invalid)); assert(JSON.stringify(restored.save()) === unchanged);
+    throws(() => grid.setCellLabel(0, 0, {}));
+    grid.destroy(); restored.destroy();
+  });
+  await test('new APIs and saved settings work in both browser and ES Modules builds', async () => {
+    const { default: ModuleGrid } = await import('../regiongrid.mjs');
+    for (const [Grid, OtherGrid] of [[RegionGrid, ModuleGrid], [ModuleGrid, RegionGrid]]) {
+      const host = document.createElement('section'); document.getElementById('fixtures').append(host);
+      const grid = new Grid(host, { data: [[1, 2], [3, 4]], height: 120, interactionEnabled: false,
+        selectionStyle: { outlineColor: 'blue', outlineWidth: 2, dimColor: 'rgba(0,0,0,.2)' } });
+      grid.setOptions({ height: 180, gap: 2, label: '共通API' }).setCellLabel(0, 0, '受付').setCellLabel(1, 1, '倉庫').select(0, 0);
+      grid.cell(1, 1).click(); assert(grid.selected.row === 0 && grid.element.inert);
+      const rect = grid.getSelectedRect(), ratio = grid.getSelectedRect({ unit: 'ratio' });
+      assert(rect.width > 0 && rect.height > 0 && ratio.width > 0 && ratio.width < 1);
+      const state = grid.save();
+      const target = document.createElement('section'); document.getElementById('fixtures').append(target);
+      const restored = new OtherGrid(target); restored.restore(state);
+      assert(!restored.interactionEnabled && restored.selectionStyle.outlineColor === 'blue' && restored.cell(0, 0).title === '受付');
+      restored.setInteractionEnabled(true).setDropdown(0, 0, ['A', 'B']);
+      assert(restored.cell(0, 0).title === '受付');
+      restored.setMany([{ row: 1, col: 1, value: 'updated' }]).render();
+      assert(restored.cell(1, 1).getAttribute('aria-label') === '倉庫');
+      restored.fromArray([[1]]).resize(2, 2); assert(restored.getCellLabel(1, 1) === null);
+      grid.destroy(); restored.destroy();
+    }
+  });
   await test('values, validation, rectangular arrays, shallow row copies', () => {
     const grid = create({ data: [[1, 2], [3, 4]] });
     const object = { ok: true }; grid.set(0, 0, object); assert(grid.get(0, 0) === object);
@@ -51,6 +153,47 @@
     throws(() => grid.set(-1, 0, 1)); throws(() => grid.resize(0, 2)); throws(() => grid.fromArray([[1], [2, 3]]));
     assert(grid.get(1, 1) === 4);
     grid.set(0, 0, '<img onerror="bad()">'); assert(grid.cell(0, 0).querySelector('img') === null);
+  });
+  await test('invalid built-in cell descriptors leave data, selection and DOM unchanged', async () => {
+    const grid = create({ data: [[1, 2]], height: 100 });
+    grid.select(0, 1);
+    const invalidDropdown = { type: 'select', options: [{ value: NaN }] };
+    const invalidSlice = { type: 'image-slice', src: 'invalid.svg', row: 5, col: 0, rows: 1, cols: 1 };
+    let changes = 0;
+    grid.host.addEventListener('regiongrid:change', () => changes++);
+    for (const value of [invalidDropdown, invalidSlice]) {
+      const before = JSON.stringify(grid.save());
+      const cell = grid.cell(0, 0);
+      for (const update of [
+        () => grid.set(0, 0, value),
+        () => grid.fromArray([[3, value], [4, 5]]),
+        () => grid.setMany([{ row: 0, col: 0, value: 3 }, { row: 0, col: 1, value }]),
+        () => grid.setRange([[3, value]], { row: 1, resize: true })
+      ]) {
+        throws(update);
+        assert(JSON.stringify(grid.save()) === before && grid.cell(0, 0) === cell && cell.textContent === '1');
+      }
+    }
+    const beforeLoad = JSON.stringify(grid.save());
+    let loadError;
+    try { await grid.load([[3, invalidDropdown]]); } catch (error) { loadError = error; }
+    assert(loadError instanceof TypeError && JSON.stringify(grid.save()) === beforeLoad && !grid.loading);
+    throws(() => grid.setMany([{ row: 0, col: 0, value: 3 }, , { row: 0, col: 1, value: 4 }]));
+    throws(() => grid.setRange([[3]], { resize: 'false' }));
+    assert(changes === 0 && grid.rows === 1 && grid.cols === 2);
+    grid.setMany([{ row: 0, col: 0, value: RegionGrid.dropdown(['A', 'B']) }]);
+    assert(grid.cell(0, 0).querySelector('select').value === '0');
+  });
+  await test('failed initialization restores the original host and permits retry', () => {
+    const host = document.createElement('section');
+    const content = document.createElement('p'); content.textContent = 'Existing content';
+    host.append(content); document.getElementById('fixtures').append(host);
+    throws(() => new RegionGrid(host, { render() { throw new Error('Renderer failure'); } }));
+    assert(host.style.position === '' && host.children.length === 1 && host.firstChild === content);
+    const retry = new RegionGrid(host); retry.destroy();
+    assert(host.style.position === '' && host.firstChild === content);
+    throws(() => new RegionGrid(host, { data: [[{ type: 'select', options: [{ value: NaN }] }]] }));
+    assert(host.style.position === '' && host.children.length === 1);
   });
   await test('dropdowns accept arrays and JSON, preserve typed values and native input interaction', () => {
     const grid = create({ rows: 2, cols: 2 });
@@ -563,10 +706,11 @@
     assert(referenceLinks.length >= expected.length && referenceLinks.every(link => link.pathname.endsWith('/guide-demos.html') && doc.getElementById(link.hash.slice(1))));
     assert(Array.from(doc.querySelectorAll('.related-links a')).every(link => documented.includes(new URL(link.href).hash.slice(5))));
     for (let pass = 0; pass < 2; pass++) for (const button of doc.querySelectorAll('[data-demo]')) {
+      button.scrollIntoView({ block: 'center' });
       button.click();
       const section = button.closest('.demo-entry');
       await new Promise(resolve => section.querySelector('.demo-preview').addEventListener('load', resolve, { once: true }));
-      for (let i = 0; i < 100 && section.dataset.status === 'running'; i++) await new Promise(resolve => setTimeout(resolve, 5));
+      for (let i = 0; i < 500 && section.dataset.status === 'running'; i++) await new Promise(resolve => setTimeout(resolve, 5));
       assert(section.dataset.status === 'passed', `${button.dataset.demo}: ${section.querySelector('.demo-result').textContent}`);
     }
     const executeCode = async (section, source) => {
@@ -601,7 +745,8 @@
         return [oldCount, grid.rows];`, ({ response }) => response[0] === 2 && response[1] === 3],
       ['colors', 'press(0);', ({ summary }) => summary.includes('#fff2c9')],
       ['save-board', 'press(1); press(0); press(2);', ({ state }) => state.data[0][1].count === 2],
-      ['touch-map', 'press(0);', ({ summary }) => summary.includes('125%')]
+      ['touch-map', 'press(0);', ({ summary }) => summary.includes('125%')],
+      ['region-controls', 'press(0); press(1);', ({ state }) => !state.interactionEnabled && state.selectionStyle.outlineWidth === '3px' && state.selectedRect.height > 0]
     ];
     for (const [id, actions, verified] of scenarios) {
       const section = doc.getElementById(`demo-${id}`);

@@ -3,15 +3,36 @@
   "version": "1.0.0",
   "description": "Dependency-free grid for dividing and selecting regions over any HTML content",
   "license": "SEE LICENSE IN LICENSE",
+  "keywords": ["grid", "region", "selection", "overlay", "vanilla-js"],
+  "engines": { "node": ">=22" },
   "main": "./regiongrid.js",
   "module": "./regiongrid.mjs",
   "exports": {
     ".": { "import": "./regiongrid.mjs", "require": "./regiongrid.js" },
     "./regiongrid.css": "./regiongrid.css"
   },
-  "files": ["regiongrid.js", "regiongrid.mjs", "regiongrid.css", "index.html", "demo.js", "samples/image-zoom.html", "guide.html", "guide-demos.html", "guide.css", "guide-demos.js", "README.md", "LICENSE", "assets", "tests"],
+  "files": [
+    "regiongrid.js", "regiongrid.mjs", "regiongrid.css",
+    "index.html", "demo.js", "assets/coast.svg",
+    "guide.html", "guide-demos.html", "guide.css", "guide-demos.js",
+    "src/regiongrid.js",
+    "scripts/api-reference.cjs", "scripts/build-esm.cjs", "scripts/build-guide.cjs",
+    "scripts/build-library.cjs", "scripts/guide-examples.cjs", "scripts/guide-runtime.js",
+    "scripts/lib/generated.cjs", "scripts/package-regiongrid.py", "scripts/sync-api-comments.cjs",
+    "tests/browser-tests.js", "tests/browser.test.html", "tests/regiongrid.test.cjs",
+    "tests/tooling.test.cjs", "tests/test_package.py",
+    "docs/installation.md", "docs/development.md", "docs/api.md",
+    "downloads/regiongrid-1.0.0.zip", "downloads/regiongrid-1.0.0.zip.sha256",
+    "README.md", "LICENSE"
+  ],
   "scripts": {
-    "build": "node scripts/sync-api-comments.cjs && node scripts/build-esm.cjs && node scripts/build-guide.cjs",
-    "test": "node --test tests/regiongrid.test.cjs"
+    "build": "node scripts/sync-api-comments.cjs && node scripts/build-library.cjs && node scripts/build-guide.cjs",
+    "check": "node scripts/sync-api-comments.cjs --check && node scripts/build-library.cjs --check && node scripts/build-guide.cjs --check",
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node --test tests/regiongrid.test.cjs",
+    "test:tooling": "node --test tests/tooling.test.cjs",
+    "test:package": "python -m unittest discover -s tests -p test_package.py",
+    "package": "npm run check && python scripts/package-regiongrid.py",
+    "prepack": "npm run check"
   }
 }

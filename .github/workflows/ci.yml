@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      # All build and test tooling uses the standard libraries; no npm install.
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:package
+      - run: npm run package
+      - name: Check the extracted distribution
+        working-directory: .test-artifacts/regiongrid-package/RegionGrid
+        run: npm run check
+      - name: Test the extracted distribution
+        working-directory: .test-artifacts/regiongrid-package/RegionGrid
+        run: npm test
+      - name: Check npm package contents
+        run: npm pack --dry-run

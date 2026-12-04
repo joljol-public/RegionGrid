@@ -3,9 +3,17 @@
 /.test-artifacts/
 /coverage/
 /node_modules/
+/samples/
 __pycache__/
 *.py[cod]
 *.log
+*.tgz
+
+# Temporary files and editor backups
+*.tmp
+*.bak
+*.swp
+*~
 
 # Local environment and editor settings
 .env
@@ -15,3 +23,11 @@ __pycache__/
 /.idea/
 .DS_Store
 Thumbs.db
+
+# Local credentials and agent state
+.aws/
+.ssh/
+.agents/
+.codex/
+*.pem
+*.key
